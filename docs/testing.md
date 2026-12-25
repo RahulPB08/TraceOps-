@@ -26,12 +26,12 @@ npm run build
 
 ## Coverage by Suite
 
-### Server (`server/tests/` — 28 files, 107 tests)
+### Server (`server/tests/` — 30 files, 109 tests)
 
 - **Unit (15 files, 58 tests):** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`, `trace.test.js`, `dependencyGraph.test.js`, `thresholdEvaluation.test.js`, `incidentScheduler.test.js`, `diagnosticMetrics.test.js`, `destinationPolicy.test.js`, `uptimeProbe.test.js`, `uptimeScheduler.test.js`, `uptimeState.test.js`, `notificationCore.test.js`, `realtimeCore.test.js`.
-- **Integration (13 files, 49 tests):**
+- **Integration (15 files, 51 tests):**
   - `health.test.js` (8 tests, no DB required): `/health` `200`/`503`, `/health/live`, `/health/ready`, Helmet headers, `404` envelope, fast-fail `503 DATABASE_UNAVAILABLE` middleware & error handler, and rate-limiter isolation.
-  - Database-backed (`mongodb-memory-server`, 12 files, 41 tests): `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js`, `traces.test.js`, `dependencies.test.js`, `alerts.test.js`, `sdkHealth.test.js`, `uptime.test.js`, `notifications.test.js`, `realtime.test.js`, `security.test.js`.
+  - Database-backed (`mongodb-memory-server`, 14 files, 43 tests): `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js`, `analyticsAccuracy.test.js` (20-event hand-calculated dataset), `isolation.test.js` (all 54 project-scoped routes cross-user `403` check), `traces.test.js`, `dependencies.test.js`, `alerts.test.js`, `sdkHealth.test.js`, `uptime.test.js`, `notifications.test.js`, `realtime.test.js`, `security.test.js`.
 
 ### SDK (`sdk/tests/` — 7 files, 43 tests)
 
@@ -55,11 +55,11 @@ npm run build
 
 ## Latest Recorded Results
 
-- `npm run test:server`: **28/28 files, 107/107 tests passed** (includes fast-fail `503 DATABASE_UNAVAILABLE`, rate-limiter isolation, aborted non-success accounting, and `"other"` status distribution bucket).
+- `npm run test:server`: **30/30 files, 109/109 tests passed** (includes `isolation.test.js` covering all 54 project-scoped routes and `analyticsAccuracy.test.js` with a hand-calculated 20-event dataset).
 - `npm run test:sdk`: **7/7 files, 43/43 tests passed** (includes `batchSize <= maxQueueSize`, double-instrumentation guard, and aborted `statusCode: 0`).
 - `npm run test:demo`: **1/1 file, 4/4 tests passed**.
 - `npm run test:client`: **21/21 files, 41/41 tests passed** (zero leaked network calls in `DashboardPage.test.jsx`).
-- **Total:** **195/195 tests passed across 57 test files.**
+- **Total:** **197/197 tests passed across 59 test files.**
 - `npm run lint`: **Passed** (0 errors; 3 pre-existing `no-console` warnings in standalone example/receiver scripts).
 - `npm run format:check`: **Passed**.
 - `npm run build`: **Passed** (0 warnings).
