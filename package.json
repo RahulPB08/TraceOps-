@@ -1,0 +1,38 @@
+{
+  "name": "traceops",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight API monitoring and request tracing platform built with the MERN stack.",
+  "workspaces": [
+    "server",
+    "client",
+    "sdk",
+    "demo-app"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev:server": "npm run dev --workspace=server",
+    "dev:client": "npm run dev --workspace=client",
+    "dev:demo": "npm run dev --workspace=demo-app",
+    "demo:traffic": "npm run traffic --workspace=demo-app",
+    "build:client": "npm run build --workspace=client",
+    "test": "npm run test --workspaces --if-present",
+    "test:server": "npm run test --workspace=server",
+    "test:client": "npm run test --workspace=client",
+    "test:sdk": "npm run test --workspace=sdk",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{js,jsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,json,md,css}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "eslint": "^9.20.0",
+    "eslint-plugin-react": "^7.37.4",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.15.0",
+    "prettier": "^3.5.0"
+  }
+}

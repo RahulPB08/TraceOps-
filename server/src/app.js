@@ -1,0 +1,62 @@
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import { env } from "./config/env.js";
+import healthRoutes from "./routes/health.routes.js";
+import authRoutes from "./routes/auth.routes.js";
+import projectRoutes from "./routes/project.routes.js";
+import ingestRoutes from "./routes/ingest.routes.js";
+import { notFoundHandler, errorHandler } from "./middlewares/errorHandler.js";
+
+const DEFAULT_JSON_LIMIT = "100kb";
+
+export function createApp() {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.use(helmet());
+
+  const allowedOrigins = env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true
+    })
+  );
+
+  app.use(
+    rateLimit({
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      max: env.RATE_LIMIT_MAX,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: "RATE_LIMIT_EXCEEDED",
+          message: "Too many requests. Please try again later."
+        }
+      }
+    })
+  );
+
+  // Mount ingestion before the default 100kb parser so it applies its own body limit after API key auth.
+  app.use("/api/v1/ingest", ingestRoutes);
+
+  app.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
+
+  app.use("/health", healthRoutes);
+  app.use("/api/v1/auth", authRoutes);
+  app.use("/api/v1/projects", projectRoutes);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

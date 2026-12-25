@@ -1,0 +1,16 @@
+{
+  "name": "@traceops/demo-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "traffic": "node src/traffic.js"
+  },
+  "dependencies": {
+    "@traceops/sdk": "*",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
