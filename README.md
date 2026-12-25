@@ -1,47 +1,270 @@
 # TraceOps
 
-Lightweight API monitoring and request tracing platform built with the MERN stack.
+**Lightweight API monitoring and request tracing platform built with the MERN stack.**
 
-> **Status:** Phase 3 (Monitoring SDK, Ingestion API & Demo App) complete. Full documentation, screenshots, and Code0 development notes will be updated incrementally across phases.
+Developed as a technical assessment project for the Software Developer Intern role at **Frigga Cloud Labs**.
 
-## Project Structure (Phase 1)
+---
+
+## Problem Statement
+
+Developers often struggle to spot slow API endpoints, frequent HTTP 5xx server failures, and request-level bottlenecks by manually digging through server logs across services. TraceOps centralizes monitoring by letting developers register projects, drop in a lightweight Express middleware with minimal configuration, ingest telemetry safely without affecting business requests, and analyze performance through a focused React dashboard.
+
+---
+
+## Features & Functionality
+
+- **Authentication & Isolation:** User registration, login, bcrypt password hashing, JWT authentication, and strict per-user project ownership checks on every protected endpoint.
+- **Project & API Key Management:** Create, update, and delete projects (with confirmation and cascade event cleanup). Generate and rotate cryptographically secure ingestion API keys (`to_live_...`). Only SHA-256 hashes are stored in MongoDB; raw keys are revealed once.
+- **Reusable Monitoring SDK (`@traceops/sdk`):** Zero-runtime-dependency Express middleware using a monotonic clock (`performance.now()`), route template normalization, single-shot `finish`/`close` lifecycle tracking (handles aborted requests), W3C `traceparent` parsing + `AsyncLocalStorage` context, bounded in-memory queue (`drop-oldest`), background batch flushing, timeout, limited exponential backoff retry, recursion guard, and graceful shutdown.
+- **Batch Metrics Ingestion API:** Dedicated `POST /api/v1/ingest` authenticated via project API key (separate from JWT dashboard routes), strict Zod stripping of unexpected/sensitive fields, size/batch limits, and idempotent duplicate prevention (`projectId + eventId`).
+- **Analytics & Monitoring Dashboard:** Overview KPIs (Total Requests, Avg Latency, P95 Latency, Successful `2xx–3xx`, Client Errors `4xx`, Server Errors `5xx`, Server Error Rate, Active Endpoints), 5 Recharts visualizations, service/method/status/time-range (`15m`, `1h`, `24h`, `7d`) filters, and 15-second live polling toggle.
+- **Request Explorer & Detail:** Searchable, filterable, sortable, backend-paginated request table with full metadata detail view (zero bodies, headers, cookies, or PII stored).
+- **Endpoint Analytics & Error Monitoring:** Grouped endpoint performance (avg, P95, 5xx count/rate, last seen) and dedicated HTTP 5xx error grouping distinct from 4xx client errors.
+- **Trace Timeline View:** Correlated spans rendered as a relative-offset waterfall timeline using `traceId`, `spanId`, and `parentSpanId`.
+- **Demonstration App & Traffic Generator:** Separate Express app integrating `@traceops/sdk` with normal, parameterized, POST, slow, and failing endpoints plus a clearly labeled synthetic demo traffic generator.
+
+---
+
+## Technologies Used
+
+- **Frontend:** React 18, Vite 6, React Router 6, Axios, Tailwind CSS v4, Recharts, Lucide React, React Context
+- **Backend:** Node.js 22 (LTS), Express 4, Mongoose 8, Zod, JSON Web Tokens, bcrypt, Helmet, CORS, express-rate-limit, Pino
+- **Database:** MongoDB Atlas (TTL retention index, compound query indexes, aggregation pipelines)
+- **SDK:** Vanilla JavaScript (ES modules), `node:crypto`, `node:perf_hooks`, `node:async_hooks`, native `fetch`
+- **Testing & Tooling:** Vitest, Supertest, React Testing Library, `mongodb-memory-server`, ESLint, Prettier, GitHub Actions, npm workspaces
+
+---
+
+## Architecture
+
+```text
+External Client
+      |
+      v
+Monitored Express App (demo-app / user app)
+      |
+      v
+@traceops/sdk Middleware (monotonic timing, route templates, no bodies/PII)
+      |
+      v
+Bounded In-Memory EventQueue (batchSize, flushInterval, maxQueueSize, drop-oldest)
+      |  (async background POST + timeout + limited backoff retry)
+      v
+POST /api/v1/ingest (API key hash auth + Zod validation + E11000 dedup)
+      |
+      v
+MongoDB Atlas (User, Project, RequestEvent + configurable TTL index)
+      |
+      v
+JWT-Protected Analytics, Explorer & Trace APIs (ownership-scoped aggregations)
+      |
+      v
+React Dashboard (polling every 15s when Live mode is enabled)
+```
+
+See [docs/architecture.md](docs/architecture.md) for module boundaries, design decisions, and indexes.
+
+---
+
+## Project Folder Structure
 
 ```text
 traceops/
-├── client/          # React + Vite + Tailwind CSS frontend
-├── server/          # Express + Mongoose + Zod + Pino backend
-├── eslint.config.js # Shared ESLint flat config
-├── .prettierrc      # Shared Prettier formatting rules
-├── package.json     # Root npm workspaces configuration
+├── client/                  # React + Vite + Tailwind + Recharts frontend
+│   ├── src/
+│   │   ├── api/             # Axios client & API modules
+│   │   ├── components/      # common/, charts/, layout/
+│   │   ├── context/         # AuthContext, ToastContext
+│   │   ├── hooks/           # useAsyncData (with polling)
+│   │   ├── pages/           # Login, Register, Projects, Dashboard, Requests, etc.
+│   │   └── utils/           # Formatting & SDK snippet builder
+│   └── tests/               # React Testing Library tests
+├── server/                  # Express + Mongoose modular monolith backend
+│   ├── src/
+│   │   ├── config/          # env, logger, db
+│   │   ├── controllers/     # HTTP handlers
+│   │   ├── middlewares/     # auth, apiKeyAuth, projectOwnership, validate, errorHandler
+│   │   ├── models/          # User, Project, RequestEvent
+│   │   ├── routes/          # health, auth, project, ingest, analytics
+│   │   ├── services/        # Business logic & MongoDB aggregations
+│   │   ├── utils/           # AppError, apiKey, jwt, metrics, response, asyncHandler
+│   │   └── validators/      # Zod schemas
+│   └── tests/               # Unit & mongodb-memory-server integration tests
+├── sdk/                     # @traceops/sdk zero-dependency middleware package
+│   ├── src/                 # index, middleware, collector, transport, context
+│   ├── tests/               # Unit & live HTTP reliability tests
+│   └── README.md
+├── demo-app/                # Standalone monitored Express demo app & traffic generator
+├── docs/                    # architecture, api, testing, limitations, code0-experience
+├── .github/workflows/ci.yml # Lint, format check, tests, and client build CI
+├── eslint.config.js
+├── .prettierrc
+├── package.json             # npm workspaces root
 └── LICENSE
 ```
 
-## Quick Start
+---
 
-1. Install dependencies:
+## Prerequisites
+
+- **Node.js** `>= 20.0.0` (developed & tested on `v22.18.0`)
+- **npm** `>= 10`
+- **MongoDB Atlas** cluster (or any MongoDB instance) for running the live server. _(Automated tests use `mongodb-memory-server` and need no Atlas connection.)_
+
+---
+
+## Installation & Environment Configuration
+
+1. Clone the repository and install dependencies across all workspaces:
+
    ```bash
+   git clone <your-repo-url>
+   cd TraceOps
    npm install
    ```
-2. Configure environment variables:
+
+2. Create local `.env` files from the provided examples (never commit `.env` files):
+
    ```bash
    cp server/.env.example server/.env
    cp client/.env.example client/.env
+   cp demo-app/.env.example demo-app/.env
    ```
-   Update `server/.env` with your **MongoDB Atlas** connection string (`MONGODB_URI`) and a strong random `JWT_SECRET` (at least 32 characters). Make sure your current IP address is allowed in Atlas **Network Access**.
-   Automated backend tests use `mongodb-memory-server`, so running `npm test` does not require a live Atlas cluster.
-3. Run development servers (in separate terminals):
+
+3. Configure **`server/.env`**:
+   - `MONGODB_URI`: your MongoDB Atlas `mongodb+srv://...` connection string (ensure your IP is allowed in Atlas **Network Access**).
+   - `JWT_SECRET`: a cryptographically random string of at least 32 characters (e.g., `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+   - `EVENT_RETENTION_DAYS`: TTL retention for request events (default: `7`).
+   - `INGEST_MAX_BATCH_SIZE`: maximum events per ingestion POST (default: `100`).
+   - `INGEST_BODY_LIMIT`: Express JSON limit for ingestion (default: `256kb`).
+
+4. Configure **`client/.env`**:
+   - `VITE_API_BASE_URL=http://localhost:4000/api/v1` (or omit to use the Vite dev proxy).
+
+---
+
+## Running TraceOps Locally
+
+Start backend and frontend in separate terminals:
+
+```bash
+# Terminal 1: Backend (http://localhost:4000)
+npm run dev:server
+
+# Terminal 2: Frontend (http://localhost:5173)
+npm run dev:client
+```
+
+Verify backend health:
+
+```bash
+curl http://localhost:4000/health
+```
+
+---
+
+## SDK Integration
+
+```javascript
+import express from "express";
+import { createTraceOps } from "@traceops/sdk";
+
+const app = express();
+
+const monitor = createTraceOps({
+  apiKey: process.env.TRACEOPS_API_KEY,
+  serviceName: "order-service",
+  endpoint: "http://localhost:4000/api/v1/ingest",
+  batchSize: 20,
+  flushInterval: 5000,
+  ignorePaths: ["/health"]
+});
+
+app.use(monitor.middleware);
+
+// Call monitor.shutdown() during graceful termination
+process.on("SIGTERM", async () => {
+  await monitor.shutdown();
+  process.exit(0);
+});
+```
+
+See [sdk/README.md](sdk/README.md) for all configuration options, privacy guarantees, and the `drop-oldest` delivery policy.
+
+---
+
+## Demonstration Application
+
+1. Sign in to TraceOps (`http://localhost:5173`), create a project, and copy the one-time **API key**.
+2. Set `TRACEOPS_API_KEY` in `demo-app/.env`.
+3. Start the demo app and generate **clearly labeled synthetic demo traffic**:
    ```bash
-   npm run dev:server
-   npm run dev:client
+   # Terminal 3: Demo Express app (http://localhost:5001)
+   npm run dev:demo
+
+   # Terminal 4: Send 40 mixed demo requests
+   npm run demo:traffic -- --count 40 --interval 200
    ```
-4. Verify health check:
-   ```bash
-   curl http://localhost:4000/health
-   ```
-5. Run tests and linting:
-   ```bash
-   npm test
-   npm run lint
-   npm run format:check
-   ```
-# TraceOps-
+
+Demo endpoints: `GET /health`, `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`, `GET /api/slow`, `GET /api/failure`.
+
+---
+
+## API Documentation
+
+Full endpoint reference, request/response envelopes, query parameters, and error codes are documented in [docs/api.md](docs/api.md).
+
+---
+
+## Testing & Verification
+
+```bash
+npm test              # Runs server, sdk, and client suites
+npm run lint          # ESLint across all workspaces
+npm run format:check  # Prettier verification
+npm run build:client  # Vite production build
+```
+
+**Latest actual verified results** (see [docs/testing.md](docs/testing.md)):
+
+- `npm test`: **75/75 tests passed across 19 test files** (`server`: 44/44, `sdk`: 23/23, `client`: 8/8)
+- `npm run lint`: **Passed** (0 errors, 0 warnings)
+- `npm run format:check`: **Passed**
+- `npm run build:client`: **Passed** (0 warnings, split into `index`, `ui`, `react`, `charts` chunks)
+
+---
+
+## Screenshots / Demo
+
+Capture screenshots of your running dashboard, request explorer, error monitoring, and trace timeline against live MongoDB Atlas data and place them under `docs/screenshots/`. _(No placeholder or fabricated screenshots are included.)_
+
+---
+
+## AI Development Experience & Code0 Activities
+
+Development used AI coding assistance alongside independent review and test execution. For the mandatory **Code0** (`frigga.code0`) documentation, record 3–5 genuine Code0 activities directly in [docs/code0-experience.md](docs/code0-experience.md) before submission, and summarize them here once completed.
+
+---
+
+## Known Limitations
+
+- In-memory SDK queue does not guarantee delivery on crashes or queue saturation (`drop-oldest`).
+- Unmatched `404` routes normalize to `/unmatched`; fallback paths redact numeric/ObjectId/UUID segments.
+- P95 latency is computed over a bounded sample of up to `10,000` recent matching events per query.
+- Distributed tracing supports explicit W3C `traceparent` header propagation via `createTraceHeaders()` (no automatic monkey-patching of outgoing HTTP clients).
+- Dashboard uses 15-second polling rather than WebSockets.
+- Three transitive production `npm audit` advisories require breaking major upgrades (`mongoose@9`, `react-router-dom@7`, and `bcrypt` install-time `tar`).
+
+Full details: [docs/limitations.md](docs/limitations.md).
+
+---
+
+## Future Improvements
+
+- Automatic outgoing HTTP/fetch instrumentation wrapper for multi-service distributed tracing.
+- Optional WebSocket live telemetry stream.
+- Configurable alert thresholds (e.g., email/webhook alerts on sustained 5xx spikes).
+- `HttpOnly` cookie session storage with refresh token rotation.
+- Major-version upgrades to `mongoose@9` and `react-router-dom@7` once tested.
+- Docker Compose configuration for one-command local evaluation.

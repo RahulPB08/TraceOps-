@@ -11,6 +11,17 @@ export default defineConfig({
       "/health": "http://localhost:4000"
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+          charts: ["recharts"],
+          ui: ["lucide-react", "axios"]
+        }
+      }
+    }
+  },
   test: {
     environment: "jsdom",
     globals: true,

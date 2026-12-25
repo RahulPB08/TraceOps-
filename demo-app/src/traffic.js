@@ -5,15 +5,25 @@ dotenv.config();
 const BASE_URL = process.env.DEMO_BASE_URL || "http://localhost:5001";
 const args = process.argv.slice(2);
 
-function getArgValue(flag, fallback) {
+function getArgValue(flag, positionalIndex, fallback) {
   const idx = args.indexOf(flag);
-  if (idx === -1 || idx + 1 >= args.length) return fallback;
-  const num = Number(args[idx + 1]);
-  return Number.isFinite(num) && num > 0 ? num : fallback;
+  if (idx !== -1 && idx + 1 < args.length) {
+    const num = Number(args[idx + 1]);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+
+  // Support positional args when npm consumes --flag options through workspace scripts.
+  const positional = args.filter((arg) => !arg.startsWith("--"));
+  if (positional[positionalIndex] !== undefined) {
+    const num = Number(positional[positionalIndex]);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+
+  return fallback;
 }
 
-const TOTAL_REQUESTS = getArgValue("--count", 30);
-const INTERVAL_MS = getArgValue("--interval", 250);
+const TOTAL_REQUESTS = getArgValue("--count", 0, 30);
+const INTERVAL_MS = getArgValue("--interval", 1, 250);
 
 const REQUEST_SCENARIOS = [
   { weight: 30, label: "GET /api/products", method: "GET", path: "/api/products" },
