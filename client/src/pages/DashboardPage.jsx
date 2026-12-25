@@ -37,12 +37,12 @@ export function DashboardPage() {
   const realtime = useRealtimeMonitoring();
   const sseConnected = Boolean(realtime?.isLive);
 
-  // Use conservative 30s polling only as fallback when SSE is not connected.
+  // Use 15s polling only as fallback when SSE is not connected.
   const pollIntervalMs = autoRefresh && !sseConnected ? POLL_INTERVAL_MS : 0;
 
   const { data, loading, error, reload } = useAsyncData(
     async () => {
-      const [overview, timeseries, slowest, sdkHealth] = await Promise.all([
+      const [overview, timeseries, slowest, sdkHealthResult] = await Promise.all([
         fetchOverviewRequest(projectId, filters),
         fetchTimeseriesRequest(projectId, filters),
         fetchEndpointsRequest(projectId, {
@@ -51,15 +51,23 @@ export function DashboardPage() {
           order: "desc",
           limit: 6
         }),
-        fetchSdkHealthOverviewRequest(projectId).catch(() => null)
+        fetchSdkHealthOverviewRequest(projectId)
+          .then((value) => ({ data: value, error: null }))
+          .catch((err) => ({ data: null, error: err?.message || "SDK health unavailable" }))
       ]);
-      return { overview, timeseries, slowest, sdkHealth };
+      return {
+        overview,
+        timeseries,
+        slowest,
+        sdkHealth: sdkHealthResult.data,
+        sdkHealthError: sdkHealthResult.error
+      };
     },
     [projectId, range, service, method, status],
     { pollIntervalMs }
   );
 
-  // Debounce SSE metrics.invalidated refreshes so bursts don't flood MongoDB aggregations.
+  // Debounce SSE refreshes so bursts don't flood MongoDB aggregations or rate limits.
   const debounceTimerRef = useRef(null);
   useEffect(() => {
     if (!realtime?.subscribe || !autoRefresh) return undefined;
@@ -69,7 +77,7 @@ export function DashboardPage() {
       debounceTimerRef.current = window.setTimeout(() => {
         debounceTimerRef.current = null;
         void reload({ silent: true });
-      }, 2500);
+      }, 10000);
     });
     return () => {
       unsubscribe();
@@ -179,6 +187,21 @@ export function DashboardPage() {
 
       {!loading && !error && hasEvents && (
         <div className="space-y-6">
+          {data?.sdkHealthError && !data?.sdkHealth && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600"
+            >
+              <span>SDK health status is temporarily unavailable ({data.sdkHealthError}).</span>
+              <Link
+                to={`/projects/${projectId}/sdk-health`}
+                className="font-medium underline whitespace-nowrap"
+              >
+                Open SDK Health
+              </Link>
+            </div>
+          )}
+
           {data?.sdkHealth?.hasReliabilityRisk && (
             <div
               role="alert"

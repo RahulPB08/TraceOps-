@@ -64,7 +64,13 @@ export async function getOverviewMetrics(projectId, filters) {
                 successfulRequests: {
                   $sum: {
                     $cond: [
-                      { $and: [{ $gte: ["$statusCode", 200] }, { $lt: ["$statusCode", 400] }] },
+                      {
+                        $and: [
+                          { $gte: ["$statusCode", 200] },
+                          { $lt: ["$statusCode", 400] },
+                          { $ne: ["$outcome", "aborted"] }
+                        ]
+                      },
                       1,
                       0
                     ]
@@ -161,6 +167,10 @@ export async function getOverviewMetrics(projectId, filters) {
     bucket,
     count: distributionMap.get(bucket) || 0
   }));
+  const otherCount = distributionMap.get("other") || 0;
+  if (otherCount > 0) {
+    statusDistribution.push({ bucket: "other", count: otherCount });
+  }
 
   return {
     range: bounds.range,

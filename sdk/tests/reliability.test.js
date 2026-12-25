@@ -143,7 +143,7 @@ describe("SDK end-to-end reliability", () => {
       apiKey: "to_live_dead_backend",
       serviceName: "resilient-service",
       endpoint: `${deadUrl}/api/v1/ingest`,
-      batchSize: 5,
+      batchSize: 4,
       maxQueueSize: 4,
       flushInterval: 60000,
       maxRetries: 1,

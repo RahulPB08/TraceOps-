@@ -1,8 +1,10 @@
 # Testing Guide & Actual Results
 
-TraceOps uses **Vitest** across all three testable workspaces (`server`, `sdk`, `client`), **Supertest** + **mongodb-memory-server** for backend API integration tests, real `node:http` servers for SDK reliability tests, and **React Testing Library** for frontend workflows.
+TraceOps uses **Vitest** across all four testable workspaces (`server`, `sdk`, `client`, `demo-app`), **Supertest** + **mongodb-memory-server** for backend API integration tests, real `node:http` servers for SDK and demo-app reliability tests, and **React Testing Library** for frontend workflows.
 
-Running tests does **not** require a live MongoDB Atlas connection.
+Running tests does **not** require a live MongoDB Atlas connection. However, on the **first run** in a fresh environment, `mongodb-memory-server` downloads a MongoDB server binary from `fastdl.mongodb.org` (cached locally afterward). If that host is blocked by a firewall/proxy, the 12 database-backed integration test files cannot start their in-memory MongoDB instance.
+
+No coverage provider package (`@vitest/coverage-v8`) is currently installed in `devDependencies`.
 
 ## Commands
 
@@ -13,47 +15,53 @@ npm test
 # Run individual workspace suites
 npm run test:server
 npm run test:sdk
+npm run test:demo
 npm run test:client
 
 # Lint, format check, and production client build
 npm run lint
 npm run format:check
-npm run build:client
+npm run build
 ```
 
 ## Coverage by Suite
 
-### Server (`server/tests/` — 10 files, 44 tests)
+### Server (`server/tests/` — 28 files, 107 tests)
 
-- **Unit:** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`
-  - Env validation & short `JWT_SECRET` rejection, cryptographic API key generation/SHA-256 hashing/constant-time verification, Zod normalization & operator rejection, percentile/bucket/regex-escape helpers.
-- **Integration:** `health.test.js`, `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js`, `security.test.js`
-  - `/health` & Helmet headers, registration/duplicate `409`/hashing/login/JWT expiry, project CRUD/key rotation/strict cross-user `403` isolation, ingestion auth/validation/field-stripping/idempotent deduplication/per-project `eventId` scope, overview/P95/timeseries/endpoints/errors/pagination/safe regex/trace `offsetMs`, malformed JSON `400`, payload limit `413`, batch limit `400`, NoSQL operator rejection, unauthenticated `401` on all analytics routes, and cascade deletion.
+- **Unit (15 files, 58 tests):** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`, `trace.test.js`, `dependencyGraph.test.js`, `thresholdEvaluation.test.js`, `incidentScheduler.test.js`, `diagnosticMetrics.test.js`, `destinationPolicy.test.js`, `uptimeProbe.test.js`, `uptimeScheduler.test.js`, `uptimeState.test.js`, `notificationCore.test.js`, `realtimeCore.test.js`.
+- **Integration (13 files, 49 tests):**
+  - `health.test.js` (8 tests, no DB required): `/health` `200`/`503`, `/health/live`, `/health/ready`, Helmet headers, `404` envelope, fast-fail `503 DATABASE_UNAVAILABLE` middleware & error handler, and rate-limiter isolation.
+  - Database-backed (`mongodb-memory-server`, 12 files, 41 tests): `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js`, `traces.test.js`, `dependencies.test.js`, `alerts.test.js`, `sdkHealth.test.js`, `uptime.test.js`, `notifications.test.js`, `realtime.test.js`, `security.test.js`.
 
-### SDK (`sdk/tests/` — 4 files, 23 tests)
+### SDK (`sdk/tests/` — 7 files, 43 tests)
 
-- `collector.test.js` — batch trigger, `maxQueueSize` `drop-oldest` policy, overlapping flush prevention, failed batch drops, graceful `shutdown()` drain.
+- `collector.test.js` — batch trigger, `maxQueueSize` `drop-oldest` policy, overlapping flush prevention, burst-tail follow-up drain, failed batch drops, and graceful `shutdown()` drain (including 300 queued events).
 - `transport.test.js` — `x-api-key` and `x-traceops-sdk-internal: 1` headers, exponential backoff retries on `5xx`, no retry on `401`, network failure isolation, zero API key leakage.
-- `middleware.test.js` — route template normalization, `/unmatched` 404 fallback, ID redaction, W3C `traceparent` parsing/propagation, privacy exclusions, 4xx vs 5xx `isError`, aborted requests, duplicate `finish`/`close` suppression, recursion guard, `enqueue` throw isolation.
+- `middleware.test.js` — route template normalization, `/unmatched` 404 fallback, ID redaction, W3C `traceparent` parsing/propagation, privacy exclusions, 4xx vs 5xx `isError`, aborted requests (`statusCode: 0` when headers unsent), duplicate `finish`/`close` suppression, double-instrumentation guard, `RegExp` `ignorePaths`, recursion guard, and `enqueue` throw isolation.
+- `diagnostics.test.js` — instance identity, event accounting invariant, partial batch ack, drop reasons, health reporter retries/throttling, immutable snapshots.
+- `tracedFetch.test.js` — outgoing W3C `traceparent` propagation, `allowedTraceOrigins`, `AsyncLocalStorage` isolation.
+- `packaging.test.js` — `SDK_VERSION` derivation, `enabled: false` no-op mode, multi-instance isolation, strict option validation (`batchSize`, `maxQueueSize`, `requestTimeoutMs`, `maxRetries`, `flushInterval`, `ignorePaths`).
 - `reliability.test.js` — real HTTP servers verifying live batch delivery, slow request timing, `500` error capture, unreachable backend resilience + bounded drops, client disconnect abort handling, and `AbortController` timeout enforcement.
 
-### Client (`client/tests/` — 5 files, 8 tests)
+### Demo App (`demo-app/tests/` — 1 file, 4 tests)
 
-- `App.test.jsx` — unauthenticated redirect to `/login`.
-- `LoginPage.test.jsx` — login submission, JWT persistence, safe API error banner.
-- `ProjectsPage.test.jsx` — empty state, project creation modal, one-time raw API key reveal modal.
-- `DashboardPage.test.jsx` — live metrics rendering, empty state, error state with working retry button.
-- `RequestsPage.test.jsx` — request table rendering and backend query filtering (`method`, `status`).
+- End-to-end 4-service distributed tracing (`api-gateway` → `order-service` → `inventory-service` / `payment-service`) over real HTTP.
 
-## Latest Recorded Results (Phase 16 Run)
+### Client (`client/tests/` — 21 files, 41 tests)
 
-- `npm run test:server`: **28/28 files, 102/102 tests passed** (adds `/health/live` and `/health/ready` checks in `health.test.js`).
-- `npm run test:sdk`: **7/7 files, 39/39 tests passed**.
+- Core auth & navigation: `App.test.jsx`, `AuthContext.test.jsx` (`503`/network session preservation vs `401` logout), `LoginPage.test.jsx`, `ProjectsPage.test.jsx`.
+- Observability views: `DashboardPage.test.jsx` (with mocked `sdkHealth.api.js`), `RequestsPage.test.jsx`, `TracesPage.test.jsx`, `TraceDetailPage.test.jsx`, `ServiceMapPage.test.jsx`, `AlertRulesPage.test.jsx`, `IncidentsPage.test.jsx`, `IncidentDetailPage.test.jsx`, `SdkHealthPage.test.jsx`, `SdkInstanceDetailPage.test.jsx`, `UptimePage.test.jsx`, `UptimeDetailPage.test.jsx`, `NotificationsPage.test.jsx`, `NotificationDeliveryDetailPage.test.jsx`.
+- Helpers & realtime: `graphLayout.test.js`, `traceUtils.test.js`, `realtime.test.jsx`.
+
+## Latest Recorded Results
+
+- `npm run test:server`: **28/28 files, 107/107 tests passed** (includes fast-fail `503 DATABASE_UNAVAILABLE`, rate-limiter isolation, aborted non-success accounting, and `"other"` status distribution bucket).
+- `npm run test:sdk`: **7/7 files, 43/43 tests passed** (includes `batchSize <= maxQueueSize`, double-instrumentation guard, and aborted `statusCode: 0`).
 - `npm run test:demo`: **1/1 file, 4/4 tests passed**.
-- `npm run test:client`: **20/20 files, 38/38 tests passed**.
-- **Total:** **183/183 tests passing across 56 test files.**
-- `npm run lint`: **Passed** (0 errors; 3 `no-console` warnings in standalone example scripts).
+- `npm run test:client`: **21/21 files, 41/41 tests passed** (zero leaked network calls in `DashboardPage.test.jsx`).
+- **Total:** **195/195 tests passed across 57 test files.**
+- `npm run lint`: **Passed** (0 errors; 3 pre-existing `no-console` warnings in standalone example/receiver scripts).
 - `npm run format:check`: **Passed**.
 - `npm run build`: **Passed** (0 warnings).
-- `bash -n scripts/setup-docker.sh && bash -n scripts/smoke-test.sh`: **Passed**.
+
 - **Docker execution blocker:** Docker Engine is not installed in this environment (`docker: command not found`), so `docker compose build`, `docker compose up`, image sizing/scanning, and container runtime stats were not executed locally. Full Compose validation and smoke testing are wired into `.github/workflows/ci.yml` (`docker-compose-smoke`).

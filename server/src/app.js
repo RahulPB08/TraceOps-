@@ -16,6 +16,7 @@ import notificationRoutes from "./routes/notification.routes.js";
 import realtimeRoutes from "./routes/realtime.routes.js";
 import ingestRoutes from "./routes/ingest.routes.js";
 import { notFoundHandler, errorHandler } from "./middlewares/errorHandler.js";
+import { requireDatabaseConnected } from "./middlewares/requireDatabase.js";
 
 const DEFAULT_JSON_LIMIT = "100kb";
 
@@ -46,7 +47,7 @@ export function createApp() {
 
   // Mount ingestion before the global dashboard limiter and default 100kb parser.
   // Ingestion applies its own per-IP rate limits and body limit after API key auth.
-  app.use("/api/v1/ingest", ingestRoutes);
+  app.use("/api/v1/ingest", requireDatabaseConnected, ingestRoutes);
 
   app.use(
     rateLimit({
@@ -66,16 +67,16 @@ export function createApp() {
   );
 
   app.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
-  app.use("/api/v1/auth", authRoutes);
-  app.use("/api/v1/projects", projectRoutes);
-  app.use("/api/v1/projects/:projectId", analyticsRoutes);
-  app.use("/api/v1/projects/:projectId", dependencyRoutes);
-  app.use("/api/v1/projects/:projectId", alertRuleRoutes);
-  app.use("/api/v1/projects/:projectId", incidentRoutes);
-  app.use("/api/v1/projects/:projectId", sdkHealthRoutes);
-  app.use("/api/v1/projects/:projectId", uptimeRoutes);
-  app.use("/api/v1/projects/:projectId", notificationRoutes);
-  app.use("/api/v1/projects/:projectId", realtimeRoutes);
+  app.use("/api/v1/auth", requireDatabaseConnected, authRoutes);
+  app.use("/api/v1/projects", requireDatabaseConnected, projectRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, analyticsRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, dependencyRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, alertRuleRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, incidentRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, sdkHealthRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, uptimeRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, notificationRoutes);
+  app.use("/api/v1/projects/:projectId", requireDatabaseConnected, realtimeRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

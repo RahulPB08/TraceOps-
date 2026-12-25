@@ -92,7 +92,7 @@ traceops/
 │   │   ├── config/          # env, logger, db
 │   │   ├── controllers/     # HTTP handlers
 │   │   ├── middlewares/     # auth, apiKeyAuth, projectOwnership, validate, errorHandler
-│   │   ├── models/          # User, Project, RequestEvent
+│   │   ├── models/          # 11 Mongoose models (User, Project, RequestEvent, AlertRule, Incident, SDKInstance, UptimeMonitor, UptimeCheck, NotificationIntegration, NotificationEvent, NotificationDelivery)
 │   │   ├── routes/          # health, auth, project, ingest, analytics
 │   │   ├── services/        # Business logic & MongoDB aggregations
 │   │   ├── utils/           # AppError, apiKey, jwt, metrics, response, asyncHandler
@@ -260,7 +260,7 @@ npm run build         # Vite production build
 
 **Latest actual verified results** (see [docs/testing.md](docs/testing.md)):
 
-- `npm test`: **193/193 tests passed across 57 test files** (`server`: 106/106, `sdk`: 42/42, `client`: 41/41, `demo-app`: 4/4)
+- `npm test`: **195/195 tests passed across 57 test files** (`server`: 107/107, `sdk`: 43/43, `client`: 41/41, `demo-app`: 4/4)
 - `npm run lint`: **Passed** (0 errors, 3 `no-console` warnings in standalone example/receiver scripts)
 - `npm run format:check`: **Passed**
 - `npm run build`: **Passed** (0 warnings)

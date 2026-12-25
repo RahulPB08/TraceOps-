@@ -8,12 +8,15 @@ describe("loadEnv", () => {
     const config = loadEnv({
       NODE_ENV: "test",
       MONGODB_URI: "mongodb+srv://example.mongodb.net/traceops_test",
-      JWT_SECRET: VALID_TEST_SECRET
+      JWT_SECRET: VALID_TEST_SECRET,
+      RATE_LIMIT_MAX: undefined,
+      INGEST_RATE_LIMIT_MAX: undefined
     });
 
     expect(config.PORT).toBe(4000);
     expect(config.CORS_ORIGIN).toBe("http://localhost:5173");
-    expect(config.RATE_LIMIT_MAX).toBe(300);
+    expect(config.RATE_LIMIT_MAX).toBe(1000);
+    expect(config.INGEST_RATE_LIMIT_MAX).toBe(600);
     expect(config.JWT_EXPIRES_IN).toBe("24h");
   });
 

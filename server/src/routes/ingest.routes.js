@@ -15,7 +15,7 @@ const router = Router();
 
 const ingestLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: env.NODE_ENV === "test" ? 1000 : 120,
+  max: env.INGEST_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -29,7 +29,7 @@ const ingestLimiter = rateLimit({
 
 const sdkHealthLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: env.NODE_ENV === "test" ? 1000 : 120,
+  max: env.INGEST_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

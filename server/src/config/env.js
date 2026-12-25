@@ -19,7 +19,8 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(15 * 60 * 1000),
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
+  INGEST_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
   EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
   INGEST_MAX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
   INGEST_BODY_LIMIT: z.string().min(1).default("256kb"),
@@ -48,6 +49,7 @@ export function loadEnv(overrides = {}) {
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN,
     RATE_LIMIT_WINDOW_MS: process.env.RATE_LIMIT_WINDOW_MS,
     RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX,
+    INGEST_RATE_LIMIT_MAX: process.env.INGEST_RATE_LIMIT_MAX,
     EVENT_RETENTION_DAYS: process.env.EVENT_RETENTION_DAYS,
     INGEST_MAX_BATCH_SIZE: process.env.INGEST_MAX_BATCH_SIZE,
     INGEST_BODY_LIMIT: process.env.INGEST_BODY_LIMIT,

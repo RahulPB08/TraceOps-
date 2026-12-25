@@ -127,7 +127,7 @@ describe("Analytics, Explorer & Trace APIs", () => {
         startedAt: new Date(now - 1 * 60000).toISOString()
       }),
       makeEvent({
-        statusCode: 200,
+        statusCode: 0,
         outcome: "aborted",
         durationMs: 30,
         startedAt: new Date(now - 30000).toISOString()
@@ -145,7 +145,7 @@ describe("Analytics, Explorer & Trace APIs", () => {
     expect(metrics.totalRequests).toBe(5);
     expect(metrics.avgLatencyMs).toBe(80);
     expect(metrics.p95LatencyMs).toBe(300);
-    expect(metrics.successfulRequests).toBe(3);
+    expect(metrics.successfulRequests).toBe(2);
     expect(metrics.clientErrors).toBe(1);
     expect(metrics.serverErrors).toBe(1);
     expect(metrics.abortedRequests).toBe(1);
@@ -153,10 +153,11 @@ describe("Analytics, Explorer & Trace APIs", () => {
     expect(metrics.activeEndpoints).toBe(4);
     expect(services).toEqual(["billing-service", "order-service"]);
     expect(statusDistribution).toEqual([
-      { bucket: "2xx", count: 3 },
+      { bucket: "2xx", count: 2 },
       { bucket: "3xx", count: 0 },
       { bucket: "4xx", count: 1 },
-      { bucket: "5xx", count: 1 }
+      { bucket: "5xx", count: 1 },
+      { bucket: "other", count: 1 }
     ]);
 
     const ts = await request(app)

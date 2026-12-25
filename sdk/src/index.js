@@ -56,6 +56,12 @@ function validateOptions(options) {
     throw new RangeError("TraceOps maxQueueSize must be a positive integer (>= 1)");
   }
 
+  const effectiveBatchSize = batchSize ?? 20;
+  const effectiveMaxQueueSize = maxQueueSize ?? 1000;
+  if (effectiveBatchSize > effectiveMaxQueueSize) {
+    throw new RangeError("TraceOps batchSize cannot exceed maxQueueSize");
+  }
+
   if (
     requestTimeoutMs !== undefined &&
     (typeof requestTimeoutMs !== "number" ||

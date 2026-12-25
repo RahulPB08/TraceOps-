@@ -61,6 +61,20 @@ describe("GET /health", () => {
     });
   });
 
+  it("fails fast with 503 DATABASE_UNAVAILABLE on API routes when database is disconnected", async () => {
+    vi.spyOn(dbConfig, "getDatabaseStatus").mockReturnValue("disconnected");
+    const started = Date.now();
+    const res = await request(app).post("/api/v1/auth/login").send({
+      email: "user@example.com",
+      password: "Password123!"
+    });
+    const elapsedMs = Date.now() - started;
+
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("DATABASE_UNAVAILABLE");
+    expect(elapsedMs).toBeLessThan(1000);
+  });
+
   it("returns 404 envelope for unknown routes", async () => {
     const res = await request(app).get("/api/v1/does-not-exist");
 

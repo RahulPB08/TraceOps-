@@ -73,6 +73,9 @@ describe("SDK packaging & public API contract", () => {
     expect(() => createTraceOps({ ...base, batchSize: -5 })).toThrow(/batchSize/);
     expect(() => createTraceOps({ ...base, batchSize: 1.5 })).toThrow(/batchSize/);
     expect(() => createTraceOps({ ...base, maxQueueSize: 0 })).toThrow(/maxQueueSize/);
+    expect(() => createTraceOps({ ...base, batchSize: 50, maxQueueSize: 10 })).toThrow(
+      /batchSize cannot exceed maxQueueSize/
+    );
     expect(() => createTraceOps({ ...base, requestTimeoutMs: 0 })).toThrow(/requestTimeoutMs/);
     expect(() => createTraceOps({ ...base, requestTimeoutMs: -10 })).toThrow(/requestTimeoutMs/);
     expect(() => createTraceOps({ ...base, requestTimeoutMs: Number.NaN })).toThrow(

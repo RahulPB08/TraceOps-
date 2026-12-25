@@ -151,6 +151,34 @@ describe("traceOpsMiddleware", () => {
 
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(enqueue.mock.calls[0][0].outcome).toBe("aborted");
+    expect(enqueue.mock.calls[0][0].statusCode).toBe(0);
+    expect(enqueue.mock.calls[0][0].isError).toBe(false);
+  });
+
+  it("guards against duplicate instrumentation when multiple monitors wrap the same request", () => {
+    const enqueueA = vi.fn();
+    const enqueueB = vi.fn();
+    const mwA = createMiddleware({
+      serviceName: "svc-a",
+      endpoint: "http://localhost:4000/api/v1/ingest",
+      queue: { enqueue: enqueueA }
+    });
+    const mwB = createMiddleware({
+      serviceName: "svc-b",
+      endpoint: "http://localhost:4000/api/v1/ingest",
+      queue: { enqueue: enqueueB }
+    });
+
+    const { req, res } = createMockReqRes();
+    const next = vi.fn();
+
+    mwA(req, res, () => mwB(req, res, next));
+    res.writableEnded = true;
+    res.emit("finish");
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(enqueueA).toHaveBeenCalledTimes(1);
+    expect(enqueueB).not.toHaveBeenCalled();
   });
 
   it("skips internal SDK requests and ignored paths to prevent recursion", () => {

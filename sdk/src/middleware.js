@@ -12,6 +12,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const OBJECT_ID_REGEX = /^[0-9a-f]{24}$/i;
 const NUMERIC_ID_REGEX = /^\d+$/;
 const MAX_FALLBACK_PATH_LENGTH = 200;
+const INSTRUMENTED_SYMBOL = Symbol.for("traceops.instrumented");
 
 function joinRouteParts(baseUrl, routePath) {
   const cleanBase = typeof baseUrl === "string" ? baseUrl.replace(/\/+$/, "") : "";
@@ -102,9 +103,10 @@ export function createMiddleware({ serviceName, endpoint, queue, ignorePaths = [
 
   return function traceOpsMiddleware(req, res, next) {
     try {
-      if (shouldSkipRequest(req, ignoredSet)) {
+      if (req[INSTRUMENTED_SYMBOL] || shouldSkipRequest(req, ignoredSet)) {
         return next();
       }
+      req[INSTRUMENTED_SYMBOL] = true;
 
       const startPerf = performance.now();
       const startedAt = new Date().toISOString();
@@ -137,7 +139,9 @@ export function createMiddleware({ serviceName, endpoint, queue, ignorePaths = [
         try {
           const durationMs = Math.max(0, Number((performance.now() - startPerf).toFixed(2)));
           const completedAt = new Date().toISOString();
-          const statusCode = Number.isInteger(res.statusCode) ? res.statusCode : 0;
+          const rawStatus = Number.isInteger(res.statusCode) ? res.statusCode : 0;
+          // If the client disconnected before headers were sent, Node's default 200 is misleading.
+          const statusCode = outcome === "aborted" && !res.headersSent ? 0 : rawStatus;
 
           // Collect only safe request metadata — never bodies, auth headers, cookies, or queries.
           const event = {

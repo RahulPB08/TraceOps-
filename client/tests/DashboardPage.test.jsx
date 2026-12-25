@@ -6,6 +6,7 @@ import { ToastProvider } from "../src/context/ToastContext.jsx";
 import { DashboardPage } from "../src/pages/DashboardPage.jsx";
 import * as analyticsApi from "../src/api/analytics.api.js";
 import * as projectsApi from "../src/api/projects.api.js";
+import * as sdkHealthApi from "../src/api/sdkHealth.api.js";
 
 vi.mock("../src/api/analytics.api.js", () => ({
   fetchOverviewRequest: vi.fn(),
@@ -15,6 +16,10 @@ vi.mock("../src/api/analytics.api.js", () => ({
 
 vi.mock("../src/api/projects.api.js", () => ({
   listProjectsRequest: vi.fn().mockResolvedValue([])
+}));
+
+vi.mock("../src/api/sdkHealth.api.js", () => ({
+  fetchSdkHealthOverviewRequest: vi.fn().mockResolvedValue({ hasReliabilityRisk: false })
 }));
 
 function renderDashboard() {
@@ -38,6 +43,7 @@ describe("DashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     projectsApi.listProjectsRequest.mockResolvedValue([]);
+    sdkHealthApi.fetchSdkHealthOverviewRequest.mockResolvedValue({ hasReliabilityRisk: false });
   });
 
   it("renders metrics returned from the backend API", async () => {
