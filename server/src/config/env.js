@@ -13,7 +13,15 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters long"),
-  JWT_EXPIRES_IN: z.string().min(1).default("24h"),
+  // A bare number such as "24" is read by jsonwebtoken as milliseconds, so require an explicit unit.
+  JWT_EXPIRES_IN: z
+    .string()
+    .trim()
+    .regex(
+      /^[1-9]\d*\s?(ms|s|m|h|d|w|y)$/i,
+      "JWT_EXPIRES_IN must be a positive duration with a unit, for example 15m, 24h or 7d"
+    )
+    .default("24h"),
   RATE_LIMIT_WINDOW_MS: z.coerce
     .number()
     .int()

@@ -26,12 +26,12 @@ npm run build
 
 ## Coverage by Suite
 
-### Server (`server/tests/` — 30 files, 109 tests)
+### Server (`server/tests/` — 31 files, 134 tests)
 
-- **Unit (15 files, 58 tests):** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`, `trace.test.js`, `dependencyGraph.test.js`, `thresholdEvaluation.test.js`, `incidentScheduler.test.js`, `diagnosticMetrics.test.js`, `destinationPolicy.test.js`, `uptimeProbe.test.js`, `uptimeScheduler.test.js`, `uptimeState.test.js`, `notificationCore.test.js`, `realtimeCore.test.js`.
-- **Integration (15 files, 51 tests):**
+- **Unit (16 files, 80 tests):** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`, `trace.test.js`, `dependencyGraph.test.js`, `thresholdEvaluation.test.js`, `incidentScheduler.test.js`, `diagnosticMetrics.test.js`, `destinationPolicy.test.js`, `uptimeProbe.test.js`, `uptimeScheduler.test.js`, `uptimeState.test.js`, `notificationCore.test.js`, `realtimeCore.test.js`, `auditRegression.test.js` (22 tests covering BUG-002, BUG-003, BUG-004, BUG-005, and BUG-012).
+- **Integration (15 files, 54 tests):**
   - `health.test.js` (8 tests, no DB required): `/health` `200`/`503`, `/health/live`, `/health/ready`, Helmet headers, `404` envelope, fast-fail `503 DATABASE_UNAVAILABLE` middleware & error handler, and rate-limiter isolation.
-  - Database-backed (`mongodb-memory-server`, 14 files, 43 tests): `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js`, `analyticsAccuracy.test.js` (20-event hand-calculated dataset), `isolation.test.js` (all 54 project-scoped routes cross-user `403` check), `traces.test.js`, `dependencies.test.js`, `alerts.test.js`, `sdkHealth.test.js`, `uptime.test.js`, `notifications.test.js`, `realtime.test.js`, `security.test.js`.
+  - Database-backed (`mongodb-memory-server`, 14 files, 46 tests): `auth.test.js`, `projects.test.js`, `ingest.test.js`, `analytics.test.js` (includes BUG-001 `eventId` detail resolution), `analyticsAccuracy.test.js` (20-event hand-calculated dataset), `isolation.test.js` (all 54 project-scoped routes cross-user `403` check + M-09 cross-resource `404` check), `traces.test.js`, `dependencies.test.js`, `alerts.test.js` (includes BUG-006 hysteresis band), `sdkHealth.test.js`, `uptime.test.js`, `notifications.test.js`, `realtime.test.js`, `security.test.js` (includes BUG-010 delete ordering).
 
 ### SDK (`sdk/tests/` — 7 files, 43 tests)
 
@@ -47,19 +47,19 @@ npm run build
 
 - End-to-end 4-service distributed tracing (`api-gateway` → `order-service` → `inventory-service` / `payment-service`) over real HTTP.
 
-### Client (`client/tests/` — 21 files, 41 tests)
+### Client (`client/tests/` — 22 files, 42 tests)
 
 - Core auth & navigation: `App.test.jsx`, `AuthContext.test.jsx` (`503`/network session preservation vs `401` logout), `LoginPage.test.jsx`, `ProjectsPage.test.jsx`.
-- Observability views: `DashboardPage.test.jsx` (with mocked `sdkHealth.api.js`), `RequestsPage.test.jsx`, `TracesPage.test.jsx`, `TraceDetailPage.test.jsx`, `ServiceMapPage.test.jsx`, `AlertRulesPage.test.jsx`, `IncidentsPage.test.jsx`, `IncidentDetailPage.test.jsx`, `SdkHealthPage.test.jsx`, `SdkInstanceDetailPage.test.jsx`, `UptimePage.test.jsx`, `UptimeDetailPage.test.jsx`, `NotificationsPage.test.jsx`, `NotificationDeliveryDetailPage.test.jsx`.
+- Observability views: `DashboardPage.test.jsx` (with mocked `sdkHealth.api.js`), `RequestsPage.test.jsx`, `RequestsPageNavigation.test.jsx` (BUG-001 `eventId` row click), `TracesPage.test.jsx`, `TraceDetailPage.test.jsx`, `ServiceMapPage.test.jsx`, `AlertRulesPage.test.jsx`, `IncidentsPage.test.jsx`, `IncidentDetailPage.test.jsx`, `SdkHealthPage.test.jsx`, `SdkInstanceDetailPage.test.jsx`, `UptimePage.test.jsx`, `UptimeDetailPage.test.jsx`, `NotificationsPage.test.jsx`, `NotificationDeliveryDetailPage.test.jsx`.
 - Helpers & realtime: `graphLayout.test.js`, `traceUtils.test.js`, `realtime.test.jsx`.
 
 ## Latest Recorded Results
 
-- `npm run test:server`: **30/30 files, 109/109 tests passed** (includes `isolation.test.js` covering all 54 project-scoped routes and `analyticsAccuracy.test.js` with a hand-calculated 20-event dataset).
-- `npm run test:sdk`: **7/7 files, 43/43 tests passed** (includes `batchSize <= maxQueueSize`, double-instrumentation guard, and aborted `statusCode: 0`).
+- `npm run test:server`: **31/31 files, 134/134 tests passed** (includes `auditRegression.test.js`, BUG-001/006/010 integration checks, `isolation.test.js` with M-09 cross-resource isolation, and `analyticsAccuracy.test.js`).
+- `npm run test:sdk`: **7/7 files, 43/43 tests passed**.
 - `npm run test:demo`: **1/1 file, 4/4 tests passed**.
-- `npm run test:client`: **21/21 files, 41/41 tests passed** (zero leaked network calls in `DashboardPage.test.jsx`).
-- **Total:** **197/197 tests passed across 59 test files.**
+- `npm run test:client`: **22/22 files, 42/42 tests passed** (includes `RequestsPageNavigation.test.jsx` for BUG-001).
+- **Total:** **223/223 tests passed across 61 test files.**
 - `npm run lint`: **Passed** (0 errors; 3 pre-existing `no-console` warnings in standalone example/receiver scripts).
 - `npm run format:check`: **Passed**.
 - `npm run build`: **Passed** (0 warnings).

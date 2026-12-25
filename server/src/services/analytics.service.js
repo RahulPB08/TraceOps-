@@ -259,12 +259,13 @@ export async function getEndpointAnalytics(projectId, filters) {
 
   const rows = await RequestEvent.aggregate([
     { $match: match },
+    { $sort: { startedAt: -1 } },
     {
       $group: {
         _id: { method: "$method", route: "$route" },
         totalRequests: { $sum: 1 },
         avgLatencyMs: { $avg: "$durationMs" },
-        durations: { $push: "$durationMs" },
+        durations: { $firstN: { n: MAX_PERCENTILE_SAMPLE, input: "$durationMs" } },
         serverErrors: { $sum: { $cond: [{ $gte: ["$statusCode", 500] }, 1, 0] } },
         clientErrors: {
           $sum: {
@@ -286,7 +287,7 @@ export async function getEndpointAnalytics(projectId, filters) {
       route: row._id.route,
       totalRequests: row.totalRequests,
       avgLatencyMs: roundMetric(row.avgLatencyMs),
-      p95LatencyMs: calculatePercentile(row.durations.slice(0, MAX_PERCENTILE_SAMPLE), 95),
+      p95LatencyMs: calculatePercentile(row.durations, 95),
       serverErrors: row.serverErrors,
       clientErrors: row.clientErrors,
       serverErrorRate,
@@ -337,7 +338,7 @@ export async function getErrorGroups(projectId, filters) {
           frequency: { $sum: 1 },
           firstSeenAt: { $min: "$startedAt" },
           lastSeenAt: { $max: "$startedAt" },
-          sampleRequestIds: { $push: "$requestId" }
+          sampleRequestIds: { $firstN: { n: 5, input: "$requestId" } }
         }
       },
       { $sort: { frequency: -1, lastSeenAt: -1 } },
@@ -375,7 +376,7 @@ export async function getErrorGroups(projectId, filters) {
       errorRate: roundMetric((row.frequency / totalRequests) * 100),
       firstSeenAt: row.firstSeenAt,
       lastSeenAt: row.lastSeenAt,
-      sampleRequestIds: row.sampleRequestIds.slice(0, 5)
+      sampleRequestIds: row.sampleRequestIds
     };
   });
 
@@ -439,28 +440,36 @@ export async function listRequests(projectId, filters) {
   };
 }
 
+const REQUEST_DETAIL_PROJECTION = {
+  _id: 0,
+  eventId: 1,
+  requestId: 1,
+  traceId: 1,
+  spanId: 1,
+  parentSpanId: 1,
+  serviceName: 1,
+  method: 1,
+  route: 1,
+  statusCode: 1,
+  durationMs: 1,
+  isError: 1,
+  outcome: 1,
+  startedAt: 1,
+  completedAt: 1,
+  receivedAt: 1
+};
+
 export async function getRequestById(projectId, requestId) {
-  const event = await RequestEvent.findOne({ projectId, requestId })
-    .sort({ startedAt: -1 })
-    .select({
-      _id: 0,
-      eventId: 1,
-      requestId: 1,
-      traceId: 1,
-      spanId: 1,
-      parentSpanId: 1,
-      serviceName: 1,
-      method: 1,
-      route: 1,
-      statusCode: 1,
-      durationMs: 1,
-      isError: 1,
-      outcome: 1,
-      startedAt: 1,
-      completedAt: 1,
-      receivedAt: 1
-    })
-    .lean();
+  const projection = REQUEST_DETAIL_PROJECTION;
+
+  // eventId is unique per project; requestId is shared by every span of a propagated request.
+  // Resolve by eventId first and fall back to the newest event with that requestId for old links.
+  const event =
+    (await RequestEvent.findOne({ projectId, eventId: requestId }).select(projection).lean()) ||
+    (await RequestEvent.findOne({ projectId, requestId })
+      .sort({ startedAt: -1 })
+      .select(projection)
+      .lean());
 
   if (!event) {
     throw new AppError(404, "REQUEST_NOT_FOUND", "Request event not found");

@@ -104,6 +104,8 @@ requestEventSchema.index({ projectId: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, serviceName: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, method: 1, route: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, traceId: 1 });
+// Request detail fallback lookup by requestId (shared across spans of a propagated request).
+requestEventSchema.index({ projectId: 1, requestId: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, traceId: 1, spanId: 1 });
 
 // Automatic retention cleanup via configurable TTL index.

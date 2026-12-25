@@ -4,6 +4,8 @@ import { env } from "../config/env.js";
 const VALID_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const VALID_OUTCOMES = ["completed", "aborted"];
 const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const RETENTION_MS = env.EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 const isoDateString = z
   .string()
@@ -39,7 +41,34 @@ export const requestEventSchema = z
     completedAt: isoDateString
   })
   // Strip any unexpected keys (including projectId, bodies, headers, or cookies).
-  .strip();
+  .strip()
+  .superRefine((event, ctx) => {
+    const startedMs = event.startedAt.getTime();
+    const completedMs = event.completedAt.getTime();
+    const nowMs = Date.now();
+
+    if (completedMs < startedMs) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["completedAt"],
+        message: "completedAt must not be earlier than startedAt"
+      });
+    }
+    if (startedMs > nowMs + MAX_FUTURE_SKEW_MS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startedAt"],
+        message: "startedAt is too far in the future"
+      });
+    }
+    if (startedMs < nowMs - RETENTION_MS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startedAt"],
+        message: "startedAt is older than the retention window"
+      });
+    }
+  });
 
 export const ingestBatchSchema = z
   .object({

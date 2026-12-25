@@ -207,7 +207,7 @@ export function RequestsPage() {
             rows={data.items}
             getRowKey={(row) => row.eventId}
             onRowClick={(row) =>
-              navigate(`/projects/${projectId}/requests/${encodeURIComponent(row.requestId)}`)
+              navigate(`/projects/${projectId}/requests/${encodeURIComponent(row.eventId)}`)
             }
             emptyText="No matching requests found for the selected filters."
           />

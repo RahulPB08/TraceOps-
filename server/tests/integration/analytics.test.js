@@ -367,4 +367,45 @@ describe("Analytics, Explorer & Trace APIs", () => {
       .set("Authorization", `Bearer ${bob.token}`)
       .expect(403);
   });
+
+  it("resolves request detail by eventId when spans share a requestId (BUG-001)", async () => {
+    const { token, project, apiKey } = await setupProject(app, "detail@example.com", "Detail");
+    const now = Date.now();
+    const mk = (eventId, serviceName, offset) => ({
+      eventId,
+      requestId: "shared-req",
+      traceId: "c".repeat(32),
+      spanId: eventId
+        .replace(/[^a-f0-9]/gi, "")
+        .padEnd(16, "0")
+        .slice(0, 16),
+      serviceName,
+      method: "GET",
+      route: `/${serviceName}`,
+      statusCode: 200,
+      durationMs: 5,
+      outcome: "completed",
+      startedAt: new Date(now - 5000 + offset).toISOString(),
+      completedAt: new Date(now - 4990 + offset).toISOString()
+    });
+
+    await request(app)
+      .post("/api/v1/ingest")
+      .set("x-api-key", apiKey)
+      .send({ events: [mk("evt-gateway", "gateway", 0), mk("evt-inventory", "inventory", 20)] })
+      .expect(202);
+
+    const byEventId = await request(app)
+      .get(`/api/v1/projects/${project.id}/requests/evt-gateway`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(byEventId.body.data.request.serviceName).toBe("gateway");
+
+    // Fallback by shared requestId still works for legacy links.
+    const byRequestId = await request(app)
+      .get(`/api/v1/projects/${project.id}/requests/shared-req`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(byRequestId.body.data.request.serviceName).toBe("inventory");
+  });
 });

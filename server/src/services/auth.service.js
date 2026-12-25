@@ -4,6 +4,8 @@ import { AppError } from "../utils/AppError.js";
 import { signAccessToken } from "../utils/jwt.js";
 
 const BCRYPT_SALT_ROUNDS = 10;
+// Fixed hash so unknown emails pay the same bcrypt comparison cost as known ones.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("traceops-timing-equalizer", BCRYPT_SALT_ROUNDS);
 
 function serializeUser(user) {
   return {
@@ -50,12 +52,8 @@ export async function loginUser({ email, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail }).select("+passwordHash");
 
-  if (!user) {
-    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
-  }
-
-  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-  if (!isPasswordValid) {
+  const isPasswordValid = await bcrypt.compare(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
+  if (!user || !isPasswordValid) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
   }
 

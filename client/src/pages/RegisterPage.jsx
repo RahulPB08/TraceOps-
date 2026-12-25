@@ -84,7 +84,7 @@ export function RegisterPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters"
-            hint="Use a strong password with at least 8 characters."
+            hint="Use 8 to 72 characters."
           />
 
           <Button type="submit" className="w-full" disabled={submitting}>

@@ -80,7 +80,9 @@ export async function evaluateRule(rule, now = new Date()) {
       } else {
         const interrupted = recoveryCount > 0;
         recoveryCount = 0;
-        breachCount += 1;
+        if (isBreached) {
+          breachCount += 1;
+        }
 
         if (interrupted) {
           await recordIncidentRecoveryInterrupted(activeIncident, {
@@ -104,7 +106,8 @@ export async function evaluateRule(rule, now = new Date()) {
           );
         }
 
-        evaluationStatus = isBreached ? "breached" : "recovering";
+        // Incident is active and the value has not reached the recovery threshold.
+        evaluationStatus = "breached";
         incidentAction = "updated";
       }
     } else if (isBreached) {

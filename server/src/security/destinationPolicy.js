@@ -145,6 +145,29 @@ export function classifyIpAddress(rawIp) {
       return { allowed: true, reason: "mapped_public_ipv4", isMetadata: false };
     }
 
+    // 6to4 (2002::/16) embeds an IPv4 address in groups 1-2; judge it by that address.
+    if (groups[0] === 0x2002) {
+      const octets = [
+        (groups[1] >> 8) & 0xff,
+        groups[1] & 0xff,
+        (groups[2] >> 8) & 0xff,
+        groups[2] & 0xff
+      ];
+      if (isBlockedIpv4(octets)) {
+        const isMetadata = isCloudMetadataIpv4(octets);
+        return {
+          allowed: false,
+          reason: isMetadata ? "metadata_ip" : "sixtofour_non_public_ipv4",
+          isMetadata
+        };
+      }
+    }
+
+    // Teredo (2001:0000::/32) tunnels to an obfuscated IPv4 endpoint; never a valid probe target.
+    if (groups[0] === 0x2001 && groups[1] === 0x0000) {
+      return { allowed: false, reason: "teredo_ipv6", isMetadata: false };
+    }
+
     // AWS IPv6 metadata fd00:ec2::254
     const isAwsMetadataV6 =
       groups[0] === 0xfd00 &&

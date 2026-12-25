@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const BCRYPT_MAX_PASSWORD_BYTES = 72;
+
 export const registerSchema = z.object({
   name: z
     .string({ required_error: "Name is required" })
@@ -16,6 +18,10 @@ export const registerSchema = z.object({
     .string({ required_error: "Password is required" })
     .min(8, "Password must be at least 8 characters")
     .max(128, "Password must be at most 128 characters")
+    // bcrypt only hashes the first 72 bytes; longer input would be silently truncated.
+    .refine((value) => Buffer.byteLength(value, "utf8") <= BCRYPT_MAX_PASSWORD_BYTES, {
+      message: "Password must be at most 72 bytes"
+    })
 });
 
 export const loginSchema = z.object({

@@ -128,7 +128,7 @@ export async function buildMetricHistory(incident, { from, to, bucketCount = 24 
 
   const match = buildRuleEventMatch(incident, { from, to });
   const events = await RequestEvent.find(match)
-    .sort({ startedAt: 1 })
+    .sort({ startedAt: -1 })
     .limit(ALERT_LIMITS.MAX_METRIC_SAMPLE)
     .select({ _id: 0, startedAt: 1, durationMs: 1, statusCode: 1 })
     .lean();

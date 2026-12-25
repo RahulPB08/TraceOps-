@@ -366,5 +366,57 @@ describe("Complete cross-user isolation across all 54 project-scoped routes", ()
     expect((await NotificationIntegration.findById(integrationId).lean()).name).toBe(
       "Alice Webhook"
     );
+
+    // M-09: Bob also cannot read/modify Alice's resource IDs through Bob's OWN project ID.
+    const bobProjRes = await request(app)
+      .post("/api/v1/projects")
+      .set("Authorization", `Bearer ${bob.token}`)
+      .send({ name: "Bob Own Project" })
+      .expect(201);
+    const bobProjectId = bobProjRes.body.data.project.id;
+
+    const crossResourceChecks = [
+      { method: "get", path: `/api/v1/projects/${bobProjectId}/alert-rules/${ruleId}` },
+      {
+        method: "patch",
+        path: `/api/v1/projects/${bobProjectId}/alert-rules/${ruleId}`,
+        body: { name: "Sneaky" }
+      },
+      { method: "delete", path: `/api/v1/projects/${bobProjectId}/alert-rules/${ruleId}` },
+      { method: "get", path: `/api/v1/projects/${bobProjectId}/incidents/${incidentId}` },
+      {
+        method: "post",
+        path: `/api/v1/projects/${bobProjectId}/incidents/${incidentId}/acknowledge`
+      },
+      { method: "get", path: `/api/v1/projects/${bobProjectId}/uptime/monitors/${monitorId}` },
+      { method: "delete", path: `/api/v1/projects/${bobProjectId}/uptime/monitors/${monitorId}` },
+      {
+        method: "get",
+        path: `/api/v1/projects/${bobProjectId}/notifications/integrations/${integrationId}`
+      },
+      {
+        method: "delete",
+        path: `/api/v1/projects/${bobProjectId}/notifications/integrations/${integrationId}`
+      },
+      { method: "get", path: `/api/v1/projects/${bobProjectId}/requests/${requestId}` },
+      { method: "get", path: `/api/v1/projects/${bobProjectId}/traces/${traceId}` }
+    ];
+
+    for (const check of crossResourceChecks) {
+      let req = request(app)[check.method](check.path).set("Authorization", `Bearer ${bob.token}`);
+      if (check.body) req = req.send(check.body);
+      const res = await req;
+      expect(
+        res.status,
+        `cross-resource ${check.method.toUpperCase()} ${check.path} returned ${res.status}`
+      ).toBe(404);
+    }
+
+    expect((await AlertRule.findById(ruleId).lean()).name).toBe("High error rate");
+    expect((await Incident.findById(incidentId).lean()).status).toBe("open");
+    expect((await UptimeMonitor.findById(monitorId).lean()).name).toBe("Alice Health");
+    expect((await NotificationIntegration.findById(integrationId).lean()).name).toBe(
+      "Alice Webhook"
+    );
   });
 });

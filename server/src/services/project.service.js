@@ -60,6 +60,8 @@ export async function updateProject(project, updates) {
 }
 
 export async function deleteProject(project) {
+  // Remove the project first so its API key stops authenticating before child data is cleared.
+  await project.deleteOne();
   await Promise.all([
     RequestEvent.deleteMany({ projectId: project._id }),
     AlertRule.deleteMany({ projectId: project._id }),
@@ -71,7 +73,6 @@ export async function deleteProject(project) {
     NotificationEvent.deleteMany({ projectId: project._id }),
     NotificationDelivery.deleteMany({ projectId: project._id })
   ]);
-  await project.deleteOne();
 }
 
 export async function rotateProjectApiKey(project) {

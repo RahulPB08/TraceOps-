@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { RequestEvent } from "../../src/models/RequestEvent.js";
@@ -169,5 +169,24 @@ describe("Security & Hardening integration", () => {
     // Ingestion uses its own per-minute limiter instead of the global dashboard limiter.
     const ingestRes = await request(app).post("/api/v1/ingest").send({ events: [] });
     expect(ingestRes.headers["ratelimit-limit"]).not.toBe(globalLimit);
+  });
+
+  it("deletes the project document before clearing child collections (BUG-010)", async () => {
+    const { token, project } = await setupUserAndProject(app);
+    const deleteManySpy = vi
+      .spyOn(RequestEvent, "deleteMany")
+      .mockRejectedValueOnce(new Error("simulated child delete failure"));
+
+    const res = await request(app)
+      .delete(`/api/v1/projects/${project.id}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(500);
+    deleteManySpy.mockRestore();
+
+    // Project must already be gone so its API key stops authenticating immediately.
+    await request(app)
+      .delete(`/api/v1/projects/${project.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(404);
   });
 });

@@ -331,4 +331,53 @@ describe("Alert Rules & Incident Detection APIs", () => {
       .expect(200);
     expect(await Incident.countDocuments({ ruleId })).toBe(1);
   });
+
+  it("keeps breachCount unchanged and status breached inside the hysteresis band (BUG-006)", async () => {
+    const { token, project } = await setupProject(app, "hyst@example.com", "Hysteresis");
+
+    const createRes = await request(app)
+      .post(`/api/v1/projects/${project.id}/alert-rules`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: "Hysteresis rule",
+        scope: "service",
+        serviceName: "payment-service",
+        metric: "server_error_rate",
+        operator: "gt",
+        threshold: 5,
+        recoveryThreshold: 2,
+        windowSeconds: 60,
+        evaluationIntervalSeconds: 30,
+        minimumSamples: 10,
+        consecutiveBreaches: 1,
+        consecutiveRecoveries: 2,
+        severity: "warning",
+        enabled: true
+      })
+      .expect(201);
+    const ruleId = createRes.body.data.rule.id;
+
+    const baseTime = Math.floor((Date.now() - 10 * 60 * 1000) / 60000) * 60000;
+    const t0 = new Date(baseTime);
+
+    // 10% error rate breaches gt 5 -> opens incident with breachCount = 1.
+    await seedEvents(project.id, { count: 10, errorCount: 1, at: t0 });
+    const evalOpen = await evaluateRule(await AlertRule.findById(ruleId), t0);
+    expect(evalOpen.incidentAction).toBe("created");
+    expect(evalOpen.breachCount).toBe(1);
+
+    // Next window has 3% error rate (between recovery <= 2 and breach > 5).
+    const t1 = new Date(baseTime + 2 * 60 * 1000);
+    await seedEvents(project.id, { count: 100, errorCount: 3, at: t1 });
+    const evalBand1 = await evaluateRule(await AlertRule.findById(ruleId), t1);
+    expect(evalBand1.value).toBe(3);
+    expect(evalBand1.breachCount).toBe(1);
+    expect(evalBand1.status).toBe("breached");
+
+    const t2 = new Date(baseTime + 2 * 60 * 1000 + 35 * 1000);
+    await seedEvents(project.id, { count: 100, errorCount: 3, at: t2 });
+    const evalBand2 = await evaluateRule(await AlertRule.findById(ruleId), t2);
+    expect(evalBand2.breachCount).toBe(1);
+    expect(evalBand2.status).toBe("breached");
+  });
 });
