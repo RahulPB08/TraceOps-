@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import { fetchRequestsRequest, fetchOverviewRequest } from "../api/analytics.api.js";
@@ -15,13 +15,14 @@ import { formatDuration, formatDateTime } from "../utils/format.js";
 export function RequestsPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [range, setRange] = useState("24h");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [method, setMethod] = useState("");
   const [status, setStatus] = useState("");
-  const [service, setService] = useState("");
+  const [service, setService] = useState(() => searchParams.get("service") || "");
   const [sortBy, setSortBy] = useState("startedAt");
   const [order, setOrder] = useState("desc");
   const [page, setPage] = useState(1);

@@ -29,8 +29,82 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
-      - name: Run tests (server, sdk, client)
+      - name: Run tests (server, sdk, demo-app, client)
         run: npm test
 
       - name: Build client
         run: npm run build:client
+
+  sdk-package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ["20", "22"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run SDK tests
+        run: npm run test:sdk
+
+      - name: Pack SDK tarball and inspect contents
+        working-directory: sdk
+        run: |
+          npm pack --dry-run
+          npm pack
+
+      - name: Verify clean external consumer install & import
+        run: |
+          TARBALL="$(ls "$GITHUB_WORKSPACE"/sdk/*.tgz | head -n 1)"
+          TMP_DIR="$(mktemp -d)"
+          cd "$TMP_DIR"
+          npm init -y > /dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund express "$TARBALL"
+          node --input-type=module -e '
+            import { createTraceOps, SDK_VERSION } from "@traceops/sdk";
+            const client = createTraceOps({ enabled: false });
+            if (typeof client.middleware !== "function") throw new Error("Missing middleware");
+            if (!SDK_VERSION) throw new Error("Missing SDK_VERSION");
+            await client.shutdown();
+            console.log("External consumer smoke OK:", SDK_VERSION);
+          '
+          rm -rf "$TMP_DIR"
+
+  docker-compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create disposable .env with random secrets
+        run: bash scripts/setup-docker.sh
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build and start core stack
+        run: docker compose up --build -d --wait
+
+      - name: Run deployment smoke test
+        run: bash scripts/smoke-test.sh
+
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Tear down disposable environment
+        if: always()
+        run: docker compose down -v --remove-orphans

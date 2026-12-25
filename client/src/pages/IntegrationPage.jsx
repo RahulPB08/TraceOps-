@@ -1,41 +1,115 @@
 import { useParams } from "react-router-dom";
-import { ShieldCheck, Terminal } from "lucide-react";
+import { ShieldCheck, Terminal, CheckCircle2, Clock } from "lucide-react";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import { getProjectRequest } from "../api/projects.api.js";
+import { fetchOverviewRequest } from "../api/analytics.api.js";
+import { fetchSdkHealthOverviewRequest } from "../api/sdkHealth.api.js";
 import { useAsyncData } from "../hooks/useAsyncData.js";
 import { CopyButton } from "../components/common/CopyButton.jsx";
 import { LoadingSpinner } from "../components/common/LoadingSpinner.jsx";
 import { ErrorState } from "../components/common/ErrorState.jsx";
-import { buildSdkSnippet } from "../utils/format.js";
+import { buildSdkSnippet, formatNumber } from "../utils/format.js";
 
 export function IntegrationPage() {
   const { projectId } = useParams();
-  const {
-    data: project,
-    loading,
-    error,
-    reload
-  } = useAsyncData(() => getProjectRequest(projectId), [projectId]);
+  const { data, loading, error, reload } = useAsyncData(async () => {
+    const [project, overview, sdkHealth] = await Promise.all([
+      getProjectRequest(projectId),
+      fetchOverviewRequest(projectId, { range: "7d" }).catch(() => null),
+      fetchSdkHealthOverviewRequest(projectId).catch(() => null)
+    ]);
+    return { project, overview, sdkHealth };
+  }, [projectId]);
 
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api/v1";
+  const project = data?.project;
+  const totalRequests = data?.overview?.metrics?.totalRequests || 0;
+  const reportingInstances = data?.sdkHealth?.totalInstances || 0;
+
+  const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+  const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:8080";
+  const apiBaseUrl = /^https?:\/\//i.test(rawBaseUrl)
+    ? rawBaseUrl
+    : `${origin}${rawBaseUrl.startsWith("/") ? "" : "/"}${rawBaseUrl}`;
   const snippet = buildSdkSnippet(
     apiBaseUrl,
     project ? project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "my-express-service"
   );
+  const installSnippet = `# Build tarball from TraceOps/sdk (not yet published to public npm)
+cd sdk && npm pack
+
+# Install into your Express application
+npm install /path/to/traceops-sdk-0.1.0.tgz`;
   const envSnippet = `TRACEOPS_API_KEY=<paste-your-project-api-key>\nTRACEOPS_ENDPOINT=${apiBaseUrl.replace(/\/$/, "")}/ingest`;
 
   return (
     <AppShell
       title="SDK Integration"
-      subtitle="Attach TraceOps monitoring middleware to any Express application"
+      subtitle="Install @traceops/sdk and verify live telemetry from any Express backend"
     >
       {loading && <LoadingSpinner label="Loading integration guide..." />}
       {!loading && error && <ErrorState message={error} onRetry={() => reload()} />}
       {!loading && !error && project && (
         <div className="space-y-5 max-w-4xl">
+          {/* Live onboarding evidence */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl bg-white border border-slate-200 p-4 flex items-center gap-3">
+              {totalRequests > 0 ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              ) : (
+                <Clock className="w-5 h-5 text-slate-400 shrink-0" />
+              )}
+              <div className="text-sm">
+                <p className="font-semibold text-slate-900">
+                  {totalRequests > 0 ? "Telemetry received" : "Waiting for first telemetry"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {totalRequests > 0
+                    ? `${formatNumber(totalRequests)} requests observed in the last 7 days`
+                    : "Send requests through a monitored service to verify ingestion"}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white border border-slate-200 p-4 flex items-center gap-3">
+              {reportingInstances > 0 ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              ) : (
+                <Clock className="w-5 h-5 text-slate-400 shrink-0" />
+              )}
+              <div className="text-sm">
+                <p className="font-semibold text-slate-900">
+                  {reportingInstances > 0
+                    ? "SDK health reporting received"
+                    : "Waiting for SDK health snapshot"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {reportingInstances > 0
+                    ? `${reportingInstances} tracked SDK ${reportingInstances === 1 ? "instance" : "instances"}`
+                    : "Diagnostics report periodically once initialized"}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-xl bg-white border border-slate-200 p-5">
             <h2 className="text-sm font-semibold text-slate-900">
-              1. Configure Environment Variables
+              1. Install @traceops/sdk (Local Tarball)
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              ESM-only Node.js package (<code className="text-xs">{">=20.0.0"}</code>) with zero
+              runtime dependencies and included TypeScript declarations.
+            </p>
+            <div className="mt-3 relative rounded-lg bg-slate-900 text-slate-100 p-4 font-mono text-xs overflow-x-auto">
+              <div className="absolute top-2.5 right-2.5">
+                <CopyButton text={installSnippet} label="Copy" variant="secondary" size="sm" />
+              </div>
+              <pre className="pr-20">{installSnippet}</pre>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white border border-slate-200 p-5">
+            <h2 className="text-sm font-semibold text-slate-900">
+              2. Configure Environment Variables
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Active key prefix for <strong>{project.name}</strong>:{" "}
@@ -54,7 +128,7 @@ export function IntegrationPage() {
 
           <div className="rounded-xl bg-white border border-slate-200 p-5">
             <h2 className="text-sm font-semibold text-slate-900">
-              2. Add the Express Monitoring Middleware
+              3. Add the Express Monitoring Middleware
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Register{" "}
@@ -94,8 +168,8 @@ export function IntegrationPage() {
                 traffic:
               </p>
               <pre className="rounded-lg bg-slate-100 text-slate-800 p-3 font-mono text-xs overflow-x-auto">
-                {`npm run dev:demo
-npm run demo:traffic -- --count 40`}
+                {`npm run dev:microservices
+npm run demo:traces`}
               </pre>
             </div>
           </div>

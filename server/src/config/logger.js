@@ -12,7 +12,12 @@ export const logger = pino({
       "password",
       "passwordHash",
       "apiKey",
-      "token"
+      "token",
+      "webhookUrl",
+      "encryptedWebhookUrl",
+      "signingSecret",
+      "encryptedSigningSecret",
+      'headers["x-traceops-signature"]'
     ],
     censor: "[REDACTED]"
   },

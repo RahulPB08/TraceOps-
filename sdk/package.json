@@ -1,14 +1,46 @@
 {
   "name": "@traceops/sdk",
   "version": "0.1.0",
+  "description": "Lightweight zero-dependency Node.js and Express SDK for TraceOps API monitoring, distributed tracing, and delivery diagnostics",
   "type": "module",
   "main": "./src/index.js",
+  "types": "./types/index.d.ts",
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    }
   },
+  "files": [
+    "src",
+    "types",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RahulPB08/TraceOps-.git",
+    "directory": "sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/RahulPB08/TraceOps-/issues"
+  },
+  "homepage": "https://github.com/RahulPB08/TraceOps-/tree/main/sdk#readme",
+  "keywords": [
+    "traceops",
+    "monitoring",
+    "observability",
+    "distributed-tracing",
+    "w3c-trace-context",
+    "express",
+    "nodejs"
+  ],
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "pack:check": "npm pack --dry-run"
   },
   "engines": {
     "node": ">=20.0.0"

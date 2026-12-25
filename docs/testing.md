@@ -45,10 +45,15 @@ npm run build:client
 - `DashboardPage.test.jsx` — live metrics rendering, empty state, error state with working retry button.
 - `RequestsPage.test.jsx` — request table rendering and backend query filtering (`method`, `status`).
 
-## Latest Recorded Results (Phase 6 Run)
+## Latest Recorded Results (Phase 16 Run)
 
-- `npm test`: **75/75 passed across 19 test files** (`server`: 44/44 in 4.49s, `sdk`: 23/23, `client`: 8/8).
-- `npm run lint`: **Passed** (0 errors, 0 warnings).
+- `npm run test:server`: **28/28 files, 102/102 tests passed** (adds `/health/live` and `/health/ready` checks in `health.test.js`).
+- `npm run test:sdk`: **7/7 files, 39/39 tests passed**.
+- `npm run test:demo`: **1/1 file, 4/4 tests passed**.
+- `npm run test:client`: **20/20 files, 38/38 tests passed**.
+- **Total:** **183/183 tests passing across 56 test files.**
+- `npm run lint`: **Passed** (0 errors; 3 `no-console` warnings in standalone example scripts).
 - `npm run format:check`: **Passed**.
-- `npm run build:client`: **Passed** in 3.09s with 0 warnings (`manualChunks`: `index` 65.61 kB, `ui` 77.50 kB, `react` 165.01 kB, `charts` 418.25 kB).
-- Live Atlas connection check from the build sandbox was blocked by Atlas IP whitelist (expected until your local/deployment IP is added in Atlas **Network Access**).
+- `npm run build`: **Passed** (0 warnings).
+- `bash -n scripts/setup-docker.sh && bash -n scripts/smoke-test.sh`: **Passed**.
+- **Docker execution blocker:** Docker Engine is not installed in this environment (`docker: command not found`), so `docker compose build`, `docker compose up`, image sizing/scanning, and container runtime stats were not executed locally. Full Compose validation and smoke testing are wired into `.github/workflows/ci.yml` (`docker-compose-smoke`).

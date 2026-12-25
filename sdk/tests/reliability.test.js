@@ -81,6 +81,11 @@ describe("SDK end-to-end reliability", () => {
         body += chunk;
       });
       req.on("end", () => {
+        if (req.url === "/api/v1/ingest/sdk-health") {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ success: true }));
+          return;
+        }
         ingestHeaders.push(req.headers);
         const parsed = JSON.parse(body);
         received.push(...parsed.events);

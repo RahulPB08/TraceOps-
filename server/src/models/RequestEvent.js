@@ -43,6 +43,11 @@ const requestEventSchema = new mongoose.Schema(
       default: null,
       maxlength: 64
     },
+    traceFlags: {
+      type: String,
+      default: "01",
+      maxlength: 2
+    },
     method: {
       type: String,
       required: true,
@@ -99,6 +104,7 @@ requestEventSchema.index({ projectId: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, serviceName: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, method: 1, route: 1, startedAt: -1 });
 requestEventSchema.index({ projectId: 1, traceId: 1 });
+requestEventSchema.index({ projectId: 1, traceId: 1, spanId: 1 });
 
 // Automatic retention cleanup via configurable TTL index.
 requestEventSchema.index(

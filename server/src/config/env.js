@@ -22,7 +22,16 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
   INGEST_MAX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
-  INGEST_BODY_LIMIT: z.string().min(1).default("256kb")
+  INGEST_BODY_LIMIT: z.string().min(1).default("256kb"),
+  UPTIME_DEV_ALLOWLIST: z.string().default(""),
+  UPTIME_CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
+  UPTIME_SCHEDULER_ENABLED: z.enum(["true", "false"]).optional(),
+  TRACEOPS_WEBHOOK_ENCRYPTION_KEY: z.string().default(""),
+  WEBHOOK_DEV_ALLOWLIST: z.string().default(""),
+  PUBLIC_APP_URL: z.string().default(""),
+  NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  NOTIFICATION_WORKER_ENABLED: z.enum(["true", "false"]).optional(),
+  TRUST_PROXY: z.enum(["true", "false"]).optional()
 });
 
 export function loadEnv(overrides = {}) {
@@ -42,6 +51,15 @@ export function loadEnv(overrides = {}) {
     EVENT_RETENTION_DAYS: process.env.EVENT_RETENTION_DAYS,
     INGEST_MAX_BATCH_SIZE: process.env.INGEST_MAX_BATCH_SIZE,
     INGEST_BODY_LIMIT: process.env.INGEST_BODY_LIMIT,
+    UPTIME_DEV_ALLOWLIST: process.env.UPTIME_DEV_ALLOWLIST,
+    UPTIME_CHECK_RETENTION_DAYS: process.env.UPTIME_CHECK_RETENTION_DAYS,
+    UPTIME_SCHEDULER_ENABLED: process.env.UPTIME_SCHEDULER_ENABLED,
+    TRACEOPS_WEBHOOK_ENCRYPTION_KEY: process.env.TRACEOPS_WEBHOOK_ENCRYPTION_KEY,
+    WEBHOOK_DEV_ALLOWLIST: process.env.WEBHOOK_DEV_ALLOWLIST,
+    PUBLIC_APP_URL: process.env.PUBLIC_APP_URL,
+    NOTIFICATION_RETENTION_DAYS: process.env.NOTIFICATION_RETENTION_DAYS,
+    NOTIFICATION_WORKER_ENABLED: process.env.NOTIFICATION_WORKER_ENABLED,
+    TRUST_PROXY: process.env.TRUST_PROXY,
     ...overrides
   };
 

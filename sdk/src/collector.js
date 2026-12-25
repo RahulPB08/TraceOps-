@@ -1,3 +1,5 @@
+import { DiagnosticCounters, createInstanceIdentity } from "./diagnostics.js";
+
 const DEFAULT_BATCH_SIZE = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 5000;
 const DEFAULT_MAX_QUEUE_SIZE = 1000;
@@ -7,23 +9,25 @@ export class EventQueue {
     transport,
     batchSize = DEFAULT_BATCH_SIZE,
     flushInterval = DEFAULT_FLUSH_INTERVAL_MS,
-    maxQueueSize = DEFAULT_MAX_QUEUE_SIZE
+    maxQueueSize = DEFAULT_MAX_QUEUE_SIZE,
+    diagnostics = null
   }) {
     this.transport = transport;
     this.batchSize = batchSize;
     this.flushInterval = flushInterval;
     this.maxQueueSize = maxQueueSize;
+    this.diagnostics =
+      diagnostics ||
+      new DiagnosticCounters({
+        identity: createInstanceIdentity({ serviceName: "unknown" }),
+        queueCapacity: maxQueueSize
+      });
 
     this.queue = [];
     this.isFlushing = false;
     this.activeFlushPromise = null;
     this.timer = null;
-
-    this.stats = {
-      sent: 0,
-      dropped: 0,
-      failedBatches: 0
-    };
+    this.acceptingEvents = true;
   }
 
   start() {
@@ -47,13 +51,19 @@ export class EventQueue {
   }
 
   enqueue(event) {
+    if (!this.acceptingEvents) {
+      return;
+    }
+
+    let overflowDropped = 0;
     // Drop-oldest policy keeps memory bounded while favoring the most recent telemetry.
     if (this.queue.length >= this.maxQueueSize) {
       this.queue.shift();
-      this.stats.dropped += 1;
+      overflowDropped = 1;
     }
 
     this.queue.push(event);
+    this.diagnostics.recordCollected(this.queue.length, overflowDropped);
 
     if (this.queue.length >= this.batchSize) {
       void this.flush();
@@ -71,21 +81,30 @@ export class EventQueue {
 
     this.isFlushing = true;
     const batch = this.queue.splice(0, this.batchSize);
+    this.diagnostics.recordBatchStart(batch.length, this.queue.length);
 
     this.activeFlushPromise = (async () => {
       try {
         const result = await this.transport.sendBatch(batch);
         if (result.ok) {
-          this.stats.sent += batch.length;
-          return { sent: batch.length, dropped: 0 };
+          const delivered =
+            typeof result.deliveredCount === "number" ? result.deliveredCount : batch.length;
+          this.diagnostics.recordBatchSuccess(batch.length, delivered, this.queue.length);
+          return { sent: delivered, dropped: batch.length - delivered };
         }
 
-        this.stats.failedBatches += 1;
-        this.stats.dropped += batch.length;
+        this.diagnostics.recordBatchFailure(batch.length, {
+          retryable: result.retryable !== false,
+          status: result.status || 0,
+          remainingQueueLength: this.queue.length
+        });
         return { sent: 0, dropped: batch.length };
       } catch {
-        this.stats.failedBatches += 1;
-        this.stats.dropped += batch.length;
+        this.diagnostics.recordBatchFailure(batch.length, {
+          retryable: true,
+          status: 0,
+          remainingQueueLength: this.queue.length
+        });
         return { sent: 0, dropped: batch.length };
       } finally {
         this.isFlushing = false;
@@ -97,6 +116,7 @@ export class EventQueue {
   }
 
   async shutdown({ maxDrainRounds = 10 } = {}) {
+    this.acceptingEvents = false;
     this.stop();
 
     if (this.activeFlushPromise) {
@@ -109,16 +129,20 @@ export class EventQueue {
       rounds += 1;
     }
 
+    // Account for any events still pending after the bounded shutdown drain completes.
+    if (this.queue.length > 0) {
+      const remaining = this.queue.length;
+      this.queue.length = 0;
+      this.diagnostics.recordShutdownDrop(remaining);
+    }
+
     return this.getStats();
   }
 
   getStats() {
-    return {
-      queued: this.queue.length,
-      sent: this.stats.sent,
-      dropped: this.stats.dropped,
-      failedBatches: this.stats.failedBatches,
-      isFlushing: this.isFlushing
-    };
+    return this.diagnostics.snapshot({
+      isFlushing: this.isFlushing,
+      queueLength: this.queue.length
+    });
   }
 }

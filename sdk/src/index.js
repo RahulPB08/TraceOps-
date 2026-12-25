@@ -1,11 +1,16 @@
 import { EventQueue } from "./collector.js";
 import { HttpTransport } from "./transport.js";
 import { createMiddleware, normalizeRoute, sanitizeFallbackPath } from "./middleware.js";
+import { DiagnosticCounters, createInstanceIdentity, SDK_VERSION } from "./diagnostics.js";
+import { HealthReporter, deriveHealthEndpoint } from "./healthReporter.js";
 import {
   getTraceContext,
   parseTraceparent,
   formatTraceparent,
-  createTraceHeaders
+  isValidTraceId,
+  isValidSpanId,
+  createTraceHeaders,
+  createTracedFetch
 } from "./context.js";
 
 function validateOptions(options) {
@@ -34,7 +39,41 @@ function validateOptions(options) {
   }
 }
 
-export function createTraceOps(options) {
+export function createTraceOps(options = {}) {
+  if (!options || typeof options !== "object") {
+    throw new TypeError("TraceOps configuration object is required");
+  }
+
+  const { enabled = true, fetchImpl = globalThis.fetch } = options;
+
+  // Disabled mode: zero timers, zero telemetry collection, safe no-op middleware.
+  if (enabled === false) {
+    const identity = createInstanceIdentity({
+      serviceName:
+        typeof options.serviceName === "string" && options.serviceName.trim()
+          ? options.serviceName.trim()
+          : "disabled",
+      sdkVersion: SDK_VERSION
+    });
+    const diagnostics = new DiagnosticCounters({ identity, queueCapacity: 0 });
+    return {
+      middleware: (_req, _res, next) => next(),
+      instanceId: identity.instanceId,
+      sdkVersion: SDK_VERSION,
+      enabled: false,
+      flush: async () => ({ sent: 0, dropped: 0 }),
+      reportHealth: async () => ({ ok: false, skipped: true }),
+      shutdown: async () => diagnostics.snapshot({ isFlushing: false, queueLength: 0 }),
+      getStats: () => diagnostics.snapshot({ isFlushing: false, queueLength: 0 }),
+      getTraceContext,
+      createTraceHeaders,
+      tracedFetch: createTracedFetch({
+        fetchImpl,
+        allowedOrigins: options.allowedTraceOrigins || []
+      })
+    };
+  }
+
   validateOptions(options);
 
   const {
@@ -42,49 +81,104 @@ export function createTraceOps(options) {
     serviceName,
     endpoint,
     batchSize = 20,
-    flushInterval = 5000,
+    flushInterval,
+    flushIntervalMs,
     maxQueueSize = 1000,
     requestTimeoutMs = 3000,
     maxRetries = 2,
     baseBackoffMs = 200,
     ignorePaths = [],
-    fetchImpl = globalThis.fetch,
+    allowedTraceOrigins = [],
+    diagnostics: diagnosticOptions = {},
     onError = null
   } = options;
 
+  const effectiveFlushInterval = flushIntervalMs ?? flushInterval ?? 5000;
+  const trimmedEndpoint = endpoint.trim();
+  const trimmedApiKey = apiKey.trim();
+  const trimmedServiceName = serviceName.trim();
+
+  const identity = createInstanceIdentity({
+    serviceName: trimmedServiceName,
+    sdkVersion: SDK_VERSION
+  });
+  const diagnostics = new DiagnosticCounters({
+    identity,
+    queueCapacity: maxQueueSize
+  });
+
   const transport = new HttpTransport({
-    endpoint: endpoint.trim(),
-    apiKey: apiKey.trim(),
+    endpoint: trimmedEndpoint,
+    apiKey: trimmedApiKey,
     timeoutMs: requestTimeoutMs,
     maxRetries,
     baseBackoffMs,
     fetchImpl,
+    diagnostics,
     onError
   });
 
   const queue = new EventQueue({
     transport,
     batchSize,
-    flushInterval,
-    maxQueueSize
+    flushInterval: effectiveFlushInterval,
+    maxQueueSize,
+    diagnostics
   });
 
+  const healthEndpoint = diagnosticOptions.endpoint || deriveHealthEndpoint(trimmedEndpoint);
+  const healthReporter = new HealthReporter({
+    endpoint: healthEndpoint,
+    apiKey: trimmedApiKey,
+    getSnapshot: () => queue.getStats(),
+    enabled: diagnosticOptions.enabled !== false,
+    reportIntervalMs: diagnosticOptions.reportIntervalMs,
+    requestTimeoutMs: diagnosticOptions.requestTimeoutMs ?? requestTimeoutMs,
+    fetchImpl,
+    onReportSuccess: () => diagnostics.recordHealthReportSuccess(),
+    onError
+  });
+
+  const reportHealth = (opts) => healthReporter.sendReport(opts);
+
   queue.start();
+  healthReporter.start();
 
   const middleware = createMiddleware({
-    serviceName: serviceName.trim(),
-    endpoint: endpoint.trim(),
+    serviceName: trimmedServiceName,
+    endpoint: trimmedEndpoint,
     queue,
     ignorePaths
   });
 
+  const tracedFetch = createTracedFetch({
+    fetchImpl,
+    allowedOrigins: allowedTraceOrigins
+  });
+
+  let shutdownPromise = null;
+
   return {
     middleware,
+    instanceId: identity.instanceId,
+    sdkVersion: SDK_VERSION,
+    enabled: true,
     flush: () => queue.flush(),
-    shutdown: (opts) => queue.shutdown(opts),
+    reportHealth,
+    shutdown: (opts) => {
+      if (!shutdownPromise) {
+        shutdownPromise = (async () => {
+          const stats = await queue.shutdown(opts);
+          await healthReporter.shutdown();
+          return stats;
+        })();
+      }
+      return shutdownPromise;
+    },
     getStats: () => queue.getStats(),
     getTraceContext,
-    createTraceHeaders
+    createTraceHeaders,
+    tracedFetch
   };
 }
 
@@ -93,6 +187,10 @@ export {
   sanitizeFallbackPath,
   parseTraceparent,
   formatTraceparent,
+  isValidTraceId,
+  isValidSpanId,
   getTraceContext,
-  createTraceHeaders
+  createTraceHeaders,
+  createTracedFetch,
+  SDK_VERSION
 };

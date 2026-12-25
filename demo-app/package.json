@@ -1,16 +1,26 @@
 {
   "name": "@traceops/demo-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "traffic": "node src/traffic.js"
+    "traffic": "node src/traffic.js",
+    "start:gateway": "node gateway/server.js",
+    "start:order": "node order-service/server.js",
+    "start:inventory": "node inventory-service/server.js",
+    "start:payment": "node payment-service/server.js",
+    "start:all": "node scripts/startAll.js",
+    "traffic:traces": "node scripts/generateTraffic.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "@traceops/sdk": "*",
     "dotenv": "^16.4.7",
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "vitest": "^3.0.5"
   }
 }

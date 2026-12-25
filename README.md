@@ -144,7 +144,19 @@ traceops/
 
 ---
 
-## Running TraceOps Locally
+## Running TraceOps with Docker Compose (Recommended)
+
+```bash
+bash scripts/setup-docker.sh   # Generates .env with random secrets
+docker compose up --build -d   # Starts mongodb, backend, and frontend (Nginx)
+bash scripts/smoke-test.sh     # End-to-end readiness, auth, ingest, and cleanup check
+```
+
+Dashboard URL: `http://localhost:8080`. See [docs/docker-deployment.md](docs/docker-deployment.md) for optional `demo`/`traffic`/`webhook-test` profiles, backup/restore, MongoDB Atlas override, and troubleshooting.
+
+---
+
+## Running TraceOps Locally (Non-Docker)
 
 Start backend and frontend in separate terminals:
 
@@ -217,21 +229,34 @@ Full endpoint reference, request/response envelopes, query parameters, and error
 
 ---
 
+## Multi-Service Distributed Tracing Demo (Phase 8)
+
+Run all 4 independent Express services (`api-gateway` `5001`, `order-service` `5002`, `inventory-service` `5003`, `payment-service` `5004`) communicating over real HTTP with W3C `traceparent` propagation:
+
+```bash
+npm run dev:microservices
+npm run demo:traces
+```
+
+Open **Traces** in the dashboard to search, filter, and inspect interactive hierarchical waterfall timelines, and open **Service Map** (`/projects/:projectId/dependencies`) to explore the automatically discovered runtime service dependency graph built with React Flow. See [demo-app/README.md](demo-app/README.md) for details.
+
+---
+
 ## Testing & Verification
 
 ```bash
-npm test              # Runs server, sdk, and client suites
+npm test              # Runs server, sdk, client, and demo-app suites
 npm run lint          # ESLint across all workspaces
 npm run format:check  # Prettier verification
-npm run build:client  # Vite production build
+npm run build         # Vite production build
 ```
 
 **Latest actual verified results** (see [docs/testing.md](docs/testing.md)):
 
-- `npm test`: **75/75 tests passed across 19 test files** (`server`: 44/44, `sdk`: 23/23, `client`: 8/8)
-- `npm run lint`: **Passed** (0 errors, 0 warnings)
+- `npm test`: **183/183 tests passed across 56 test files** (`server`: 102/102, `sdk`: 39/39, `client`: 38/38, `demo-app`: 4/4)
+- `npm run lint`: **Passed** (0 errors)
 - `npm run format:check`: **Passed**
-- `npm run build:client`: **Passed** (0 warnings, split into `index`, `ui`, `react`, `charts` chunks)
+- `npm run build`: **Passed** (0 warnings)
 
 ---
 

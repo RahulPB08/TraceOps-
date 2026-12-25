@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import { fetchErrorsRequest } from "../api/analytics.api.js";
@@ -13,12 +13,14 @@ import { formatDateTime, formatPercent, formatNumber } from "../utils/format.js"
 
 export function ErrorsPage() {
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
+  const service = searchParams.get("service") || "";
   const [range, setRange] = useState("24h");
   const [method, setMethod] = useState("");
 
   const { data, loading, error, reload } = useAsyncData(
-    () => fetchErrorsRequest(projectId, { range, method, limit: 100 }),
-    [projectId, range, method]
+    () => fetchErrorsRequest(projectId, { range, service, method, limit: 100 }),
+    [projectId, range, service, method]
   );
 
   return (

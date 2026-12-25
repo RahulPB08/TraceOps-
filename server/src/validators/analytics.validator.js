@@ -73,3 +73,18 @@ export const traceDetailParamSchema = z.object({
   projectId: z.string().regex(OBJECT_ID_REGEX, "Invalid project ID format"),
   traceId: z.string().trim().min(1).max(64)
 });
+
+export const traceListQuerySchema = z.object({
+  range: z.enum(VALID_RANGES).default("24h"),
+  service: z.string().trim().min(1).max(100).optional(),
+  search: z.string().trim().max(64).optional(),
+  failed: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  minDurationMs: z.coerce.number().finite().min(0).optional(),
+  sortBy: z.enum(["startedAt", "totalDurationMs"]).default("startedAt"),
+  order: z.enum(["asc", "desc"]).default("desc"),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20)
+});

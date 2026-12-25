@@ -1,0 +1,238 @@
+name: traceops
+
+services:
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Set MONGO_INITDB_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: traceops
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
+    volumes:
+      - mongodb_data:/data/db
+      - ./docker/mongodb/init-app-user.js:/docker-entrypoint-initdb.d/init-app-user.js:ro
+    networks:
+      - database-network
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: "4000"
+      TRUST_PROXY: "true"
+      MONGODB_URI: ${MONGODB_URI:-mongodb://${MONGO_APP_USERNAME}:${MONGO_APP_PASSWORD}@mongodb:27017/traceops?authSource=traceops}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (min 32 chars)}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      TRACEOPS_WEBHOOK_ENCRYPTION_KEY: ${TRACEOPS_WEBHOOK_ENCRYPTION_KEY:?Set TRACEOPS_WEBHOOK_ENCRYPTION_KEY in .env (64 hex chars)}
+      CORS_ORIGIN: ${TRACEOPS_PUBLIC_URL:-http://localhost:8080}
+      PUBLIC_APP_URL: ${TRACEOPS_PUBLIC_URL:-http://localhost:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      EVENT_RETENTION_DAYS: ${EVENT_RETENTION_DAYS:-7}
+      UPTIME_CHECK_RETENTION_DAYS: ${UPTIME_CHECK_RETENTION_DAYS:-14}
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS:-30}
+      UPTIME_DEV_ALLOWLIST: ${UPTIME_DEV_ALLOWLIST:-}
+      WEBHOOK_DEV_ALLOWLIST: ${WEBHOOK_DEV_ALLOWLIST:-}
+    networks:
+      - application-network
+      - database-network
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TRACEOPS_PORT:-8080}:80"
+    networks:
+      - application-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional multi-service demo profile (no host DB access)
+  api-gateway:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: unless-stopped
+    command: ["node", "gateway/server.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: "5001"
+      ORDER_SERVICE_URL: http://order-service:5002
+      TRACEOPS_ENDPOINT: http://backend:4000/api/v1/ingest
+      TRACEOPS_API_KEY: ${TRACEOPS_DEMO_API_KEY:-}
+    ports:
+      - "127.0.0.1:5001:5001"
+    networks:
+      - application-network
+      - demo-network
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  order-service:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: unless-stopped
+    command: ["node", "order-service/server.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: "5002"
+      INVENTORY_SERVICE_URL: http://inventory-service:5003
+      PAYMENT_SERVICE_URL: http://payment-service:5004
+      TRACEOPS_ENDPOINT: http://backend:4000/api/v1/ingest
+      TRACEOPS_API_KEY: ${TRACEOPS_DEMO_API_KEY:-}
+    networks:
+      - application-network
+      - demo-network
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  inventory-service:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: unless-stopped
+    command: ["node", "inventory-service/server.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: "5003"
+      TRACEOPS_ENDPOINT: http://backend:4000/api/v1/ingest
+      TRACEOPS_API_KEY: ${TRACEOPS_DEMO_API_KEY:-}
+    networks:
+      - application-network
+      - demo-network
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  payment-service:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: unless-stopped
+    command: ["node", "payment-service/server.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: "5004"
+      TRACEOPS_ENDPOINT: http://backend:4000/api/v1/ingest
+      TRACEOPS_API_KEY: ${TRACEOPS_DEMO_API_KEY:-}
+    networks:
+      - application-network
+      - demo-network
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  traffic-generator:
+    profiles: ["traffic"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: "no"
+    command: ["node", "scripts/generateTraffic.js"]
+    depends_on:
+      - api-gateway
+    environment:
+      GATEWAY_URL: http://api-gateway:5001
+    networks:
+      - demo-network
+    security_opt:
+      - no-new-privileges:true
+
+  webhook-receiver:
+    profiles: ["webhook-test"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    restart: unless-stopped
+    command: ["node", "scripts/webhookReceiver.js"]
+    environment:
+      WEBHOOK_RECEIVER_PORT: "5055"
+      WEBHOOK_TEST_SECRET: ${WEBHOOK_TEST_SECRET:-whsec_demo_local_only}
+    networks:
+      - application-network
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mongodb_data:
+
+networks:
+  application-network:
+    driver: bridge
+  database-network:
+    driver: bridge
+  demo-network:
+    driver: bridge

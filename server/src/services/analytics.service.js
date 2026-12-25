@@ -11,7 +11,6 @@ import {
 
 // Bound duration sampling so P95 calculation stays safe in memory on free-tier MongoDB Atlas.
 const MAX_PERCENTILE_SAMPLE = 10000;
-const MAX_TRACE_SPANS = 500;
 
 function buildStatusCondition(statusFilter) {
   if (!statusFilter) {
@@ -461,47 +460,4 @@ export async function getRequestById(projectId, requestId) {
   return { request: event, spanCount };
 }
 
-export async function getTraceById(projectId, traceId) {
-  const spans = await RequestEvent.find({ projectId, traceId })
-    .sort({ startedAt: 1 })
-    .limit(MAX_TRACE_SPANS)
-    .select({
-      _id: 0,
-      eventId: 1,
-      requestId: 1,
-      traceId: 1,
-      spanId: 1,
-      parentSpanId: 1,
-      serviceName: 1,
-      method: 1,
-      route: 1,
-      statusCode: 1,
-      durationMs: 1,
-      isError: 1,
-      outcome: 1,
-      startedAt: 1,
-      completedAt: 1
-    })
-    .lean();
-
-  if (spans.length === 0) {
-    throw new AppError(404, "TRACE_NOT_FOUND", "Trace not found");
-  }
-
-  const earliestStartMs = Math.min(...spans.map((s) => new Date(s.startedAt).getTime()));
-  const latestEndMs = Math.max(...spans.map((s) => new Date(s.completedAt).getTime()));
-
-  const enrichedSpans = spans.map((span) => ({
-    ...span,
-    offsetMs: Math.max(0, new Date(span.startedAt).getTime() - earliestStartMs)
-  }));
-
-  return {
-    traceId,
-    spanCount: enrichedSpans.length,
-    totalDurationMs: Math.max(0, latestEndMs - earliestStartMs),
-    startedAt: new Date(earliestStartMs).toISOString(),
-    completedAt: new Date(latestEndMs).toISOString(),
-    spans: enrichedSpans
-  };
-}
+export { getTraceById, listTraces, reconstructTrace } from "./trace.service.js";

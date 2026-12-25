@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import { fetchEndpointsRequest } from "../api/analytics.api.js";
 import { useAsyncData } from "../hooks/useAsyncData.js";
@@ -12,14 +12,16 @@ import { formatDuration, formatDateTime, formatPercent, formatNumber } from "../
 
 export function EndpointsPage() {
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
+  const service = searchParams.get("service") || "";
   const [range, setRange] = useState("24h");
   const [method, setMethod] = useState("");
   const [sortBy, setSortBy] = useState("avgLatencyMs");
   const [order, setOrder] = useState("desc");
 
   const { data, loading, error, reload } = useAsyncData(
-    () => fetchEndpointsRequest(projectId, { range, method, sortBy, order, limit: 100 }),
-    [projectId, range, method, sortBy, order]
+    () => fetchEndpointsRequest(projectId, { range, service, method, sortBy, order, limit: 100 }),
+    [projectId, range, service, method, sortBy, order]
   );
 
   const columns = [

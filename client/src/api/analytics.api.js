@@ -52,6 +52,13 @@ export async function fetchRequestDetailRequest(projectId, requestId) {
   return data.data;
 }
 
+export async function fetchTracesRequest(projectId, params) {
+  const { data } = await http.get(`/projects/${projectId}/traces`, {
+    params: cleanParams(params)
+  });
+  return data.data;
+}
+
 export async function fetchTraceDetailRequest(projectId, traceId) {
   const { data } = await http.get(`/projects/${projectId}/traces/${encodeURIComponent(traceId)}`);
   return data.data;

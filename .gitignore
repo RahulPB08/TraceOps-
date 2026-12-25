@@ -26,3 +26,7 @@ Thumbs.db
 # Test / temp artifacts
 .cache/
 tmp/
+*.tgz
+
+# Separately cloned external sample app (contains its own .git directory)
+project/

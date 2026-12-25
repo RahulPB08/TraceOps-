@@ -17,6 +17,13 @@ export const requestEventSchema = z
     traceId: z.string().trim().min(1).max(64),
     spanId: z.string().trim().min(1).max(64),
     parentSpanId: z.string().trim().min(1).max(64).nullable().optional().default(null),
+    traceFlags: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-f0-9]{2}$/, "traceFlags must be 2 hex characters")
+      .optional()
+      .default("01"),
     serviceName: z.string().trim().min(1).max(100),
     method: z
       .string()

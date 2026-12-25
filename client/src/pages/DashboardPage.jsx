@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
-import { RefreshCw, Code2 } from "lucide-react";
+import { RefreshCw, Code2, AlertTriangle } from "lucide-react";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import {
   fetchOverviewRequest,
   fetchTimeseriesRequest,
   fetchEndpointsRequest
 } from "../api/analytics.api.js";
+import { fetchSdkHealthOverviewRequest } from "../api/sdkHealth.api.js";
 import { useAsyncData } from "../hooks/useAsyncData.js";
+import { useRealtimeMonitoring } from "../context/RealtimeMonitoringContext.jsx";
 import { MetricCard } from "../components/common/MetricCard.jsx";
 import { TimeRangeSelector } from "../components/common/TimeRangeSelector.jsx";
 import { LoadingSpinner } from "../components/common/LoadingSpinner.jsx";
@@ -32,10 +34,15 @@ export function DashboardPage() {
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const filters = { range, service, method, status };
+  const realtime = useRealtimeMonitoring();
+  const sseConnected = Boolean(realtime?.isLive);
+
+  // Use conservative 30s polling only as fallback when SSE is not connected.
+  const pollIntervalMs = autoRefresh && !sseConnected ? POLL_INTERVAL_MS : 0;
 
   const { data, loading, error, reload } = useAsyncData(
     async () => {
-      const [overview, timeseries, slowest] = await Promise.all([
+      const [overview, timeseries, slowest, sdkHealth] = await Promise.all([
         fetchOverviewRequest(projectId, filters),
         fetchTimeseriesRequest(projectId, filters),
         fetchEndpointsRequest(projectId, {
@@ -43,13 +50,35 @@ export function DashboardPage() {
           sortBy: "avgLatencyMs",
           order: "desc",
           limit: 6
-        })
+        }),
+        fetchSdkHealthOverviewRequest(projectId).catch(() => null)
       ]);
-      return { overview, timeseries, slowest };
+      return { overview, timeseries, slowest, sdkHealth };
     },
     [projectId, range, service, method, status],
-    { pollIntervalMs: autoRefresh ? POLL_INTERVAL_MS : 0 }
+    { pollIntervalMs }
   );
+
+  // Debounce SSE metrics.invalidated refreshes so bursts don't flood MongoDB aggregations.
+  const debounceTimerRef = useRef(null);
+  useEffect(() => {
+    if (!realtime?.subscribe || !autoRefresh) return undefined;
+    const unsubscribe = realtime.subscribe(({ type }) => {
+      if (type !== "metrics.invalidated" && type !== "sdk.health_updated") return;
+      if (debounceTimerRef.current) return;
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+        void reload({ silent: true });
+      }, 2500);
+    });
+    return () => {
+      unsubscribe();
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [realtime, autoRefresh, reload]);
 
   const metrics = data?.overview?.metrics;
   const services = data?.overview?.services || [];
@@ -150,6 +179,27 @@ export function DashboardPage() {
 
       {!loading && !error && hasEvents && (
         <div className="space-y-6">
+          {data?.sdkHealth?.hasReliabilityRisk && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>
+                  SDK diagnostics report degraded, stale, or dropped telemetry. Request metrics
+                  above may be incomplete.
+                </span>
+              </div>
+              <Link
+                to={`/projects/${projectId}/sdk-health`}
+                className="font-semibold underline whitespace-nowrap"
+              >
+                Inspect SDK Health
+              </Link>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <MetricCard
               label="Total Requests"

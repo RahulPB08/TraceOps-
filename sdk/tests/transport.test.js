@@ -12,7 +12,7 @@ describe("HttpTransport", () => {
     });
 
     const res = await transport.sendBatch([{ eventId: "e1" }]);
-    expect(res).toEqual({ ok: true, status: 202, attempts: 1 });
+    expect(res).toEqual({ ok: true, status: 202, attempts: 1, deliveredCount: 1 });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
 
     const [url, options] = fetchImpl.mock.calls[0];
@@ -40,7 +40,7 @@ describe("HttpTransport", () => {
     });
 
     const res = await transport.sendBatch([{ eventId: "e1" }]);
-    expect(res).toEqual({ ok: true, status: 202, attempts: 3 });
+    expect(res).toEqual({ ok: true, status: 202, attempts: 3, deliveredCount: 1 });
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(onError).not.toHaveBeenCalled();
   });

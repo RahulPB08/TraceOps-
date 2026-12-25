@@ -36,4 +36,15 @@ describe("GET /health", () => {
     expect(res.headers["x-powered-by"]).toBeUndefined();
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
   });
+
+  it("exposes distinct /health/live and /health/ready endpoints", async () => {
+    const liveRes = await request(app).get("/health/live");
+    expect(liveRes.status).toBe(200);
+    expect(liveRes.body.data.status).toBe("alive");
+
+    const readyRes = await request(app).get("/health/ready");
+    expect([200, 503]).toContain(readyRes.status);
+    expect(readyRes.body.data).toHaveProperty("database");
+    expect(readyRes.body.data).toHaveProperty("status");
+  });
 });

@@ -5,6 +5,7 @@ import {
   getErrorGroups,
   listRequests,
   getRequestById,
+  listTraces,
   getTraceById
 } from "../services/analytics.service.js";
 import { sendSuccess } from "../utils/response.js";
@@ -37,6 +38,11 @@ export const requests = asyncHandler(async (req, res) => {
 
 export const requestDetail = asyncHandler(async (req, res) => {
   const data = await getRequestById(req.project._id, req.params.requestId);
+  sendSuccess(res, data, 200);
+});
+
+export const traces = asyncHandler(async (req, res) => {
+  const data = await listTraces(req.project._id, req.query);
   sendSuccess(res, data, 200);
 });
 

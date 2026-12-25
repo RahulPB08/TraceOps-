@@ -15,6 +15,23 @@ function isRetryableStatus(status) {
   return status === 408 || status === 429 || status >= 500;
 }
 
+async function parseDeliveredCount(response, fallbackLength) {
+  try {
+    if (typeof response.json !== "function") {
+      return fallbackLength;
+    }
+    const body = await response.json();
+    const data = body?.data;
+    if (data && typeof data.accepted === "number") {
+      const duplicates = typeof data.duplicates === "number" ? data.duplicates : 0;
+      return Math.min(fallbackLength, Math.max(0, data.accepted + duplicates));
+    }
+    return fallbackLength;
+  } catch {
+    return fallbackLength;
+  }
+}
+
 export class HttpTransport {
   constructor({
     endpoint,
@@ -23,6 +40,7 @@ export class HttpTransport {
     maxRetries = DEFAULT_MAX_RETRIES,
     baseBackoffMs = DEFAULT_BASE_BACKOFF_MS,
     fetchImpl = globalThis.fetch,
+    diagnostics = null,
     onError = null
   }) {
     this.endpoint = endpoint;
@@ -31,6 +49,7 @@ export class HttpTransport {
     this.maxRetries = maxRetries;
     this.baseBackoffMs = baseBackoffMs;
     this.fetchImpl = fetchImpl;
+    this.diagnostics = diagnostics;
     this.onError = onError;
   }
 
@@ -53,6 +72,10 @@ export class HttpTransport {
       timeoutId.unref?.();
 
       try {
+        if (attempt > 0) {
+          this.diagnostics?.recordTransportAttempt({ isRetry: true });
+        }
+
         const response = await this.fetchImpl(this.endpoint, {
           method: "POST",
           headers: {
@@ -67,7 +90,13 @@ export class HttpTransport {
         clearTimeout(timeoutId);
 
         if (response.ok) {
-          return { ok: true, status: response.status, attempts: attempt + 1 };
+          const deliveredCount = await parseDeliveredCount(response, events.length);
+          return {
+            ok: true,
+            status: response.status,
+            attempts: attempt + 1,
+            deliveredCount
+          };
         }
 
         // Do not retry 4xx configuration/validation failures (except 408/429).
@@ -92,9 +121,14 @@ export class HttpTransport {
         }
       } catch (err) {
         clearTimeout(timeoutId);
+        const isTimeout = err?.name === "AbortError";
+        this.diagnostics?.recordTransportAttempt({
+          isTimeout,
+          isNetworkError: !isTimeout
+        });
 
         if (attempt === this.maxRetries) {
-          const reason = err?.name === "AbortError" ? "request timed out" : "network error";
+          const reason = isTimeout ? "request timed out" : "network error";
           this.reportError(`TraceOps ingestion failed (${reason})`);
           return { ok: false, retryable: true, status: 0, attempts: attempt + 1 };
         }

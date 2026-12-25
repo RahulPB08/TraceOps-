@@ -6,6 +6,7 @@ import {
   errors,
   requests,
   requestDetail,
+  traces,
   traceDetail
 } from "../controllers/analytics.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
@@ -18,6 +19,7 @@ import {
   errorGroupsQuerySchema,
   requestListQuerySchema,
   requestDetailParamSchema,
+  traceListQuerySchema,
   traceDetailParamSchema
 } from "../validators/analytics.validator.js";
 
@@ -65,6 +67,13 @@ router.get(
   validate({ params: requestDetailParamSchema }),
   requireProjectOwner,
   requestDetail
+);
+
+router.get(
+  "/traces",
+  validate({ params: projectIdParamSchema, query: traceListQuerySchema }),
+  requireProjectOwner,
+  traces
 );
 
 router.get(

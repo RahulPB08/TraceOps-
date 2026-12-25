@@ -9,12 +9,20 @@ import {
   Code2,
   Settings,
   FolderKanban,
+  GitBranch,
+  Network,
+  ShieldAlert,
+  BellRing,
+  HeartPulse,
+  Radio,
+  Webhook,
   LogOut,
   Menu,
   X
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { listProjectsRequest } from "../../api/projects.api.js";
+import { LiveStatusIndicator } from "../realtime/LiveStatusIndicator.jsx";
 
 export function AppShell({ children, title, subtitle, actions }) {
   const { projectId } = useParams();
@@ -57,8 +65,15 @@ export function AppShell({ children, title, subtitle, actions }) {
     ? [
         { to: `/projects/${projectId}/dashboard`, label: "Dashboard", icon: LayoutDashboard },
         { to: `/projects/${projectId}/requests`, label: "Requests", icon: ListFilter },
+        { to: `/projects/${projectId}/traces`, label: "Traces", icon: GitBranch },
+        { to: `/projects/${projectId}/dependencies`, label: "Service Map", icon: Network },
         { to: `/projects/${projectId}/endpoints`, label: "Endpoints", icon: Gauge },
         { to: `/projects/${projectId}/errors`, label: "Errors", icon: AlertOctagon },
+        { to: `/projects/${projectId}/incidents`, label: "Incidents", icon: ShieldAlert },
+        { to: `/projects/${projectId}/alert-rules`, label: "Alert Rules", icon: BellRing },
+        { to: `/projects/${projectId}/sdk-health`, label: "SDK Health", icon: HeartPulse },
+        { to: `/projects/${projectId}/uptime`, label: "Uptime", icon: Radio },
+        { to: `/projects/${projectId}/notifications`, label: "Notifications", icon: Webhook },
         { to: `/projects/${projectId}/integration`, label: "Integration", icon: Code2 },
         { to: `/projects/${projectId}/settings`, label: "Settings", icon: Settings }
       ]
@@ -197,7 +212,10 @@ export function AppShell({ children, title, subtitle, actions }) {
               {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
             </div>
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          <div className="flex items-center gap-2 shrink-0">
+            {projectId && <LiveStatusIndicator />}
+            {actions}
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>

@@ -1,5 +1,13 @@
 import { Project } from "../models/Project.js";
 import { RequestEvent } from "../models/RequestEvent.js";
+import { AlertRule } from "../models/AlertRule.js";
+import { Incident } from "../models/Incident.js";
+import { SDKInstance } from "../models/SDKInstance.js";
+import { UptimeMonitor } from "../models/UptimeMonitor.js";
+import { UptimeCheck } from "../models/UptimeCheck.js";
+import { NotificationIntegration } from "../models/NotificationIntegration.js";
+import { NotificationEvent } from "../models/NotificationEvent.js";
+import { NotificationDelivery } from "../models/NotificationDelivery.js";
 import { generateApiKey, hashApiKey, getApiKeyPrefix } from "../utils/apiKey.js";
 
 export function serializeProject(project) {
@@ -52,7 +60,17 @@ export async function updateProject(project, updates) {
 }
 
 export async function deleteProject(project) {
-  await RequestEvent.deleteMany({ projectId: project._id });
+  await Promise.all([
+    RequestEvent.deleteMany({ projectId: project._id }),
+    AlertRule.deleteMany({ projectId: project._id }),
+    Incident.deleteMany({ projectId: project._id }),
+    SDKInstance.deleteMany({ projectId: project._id }),
+    UptimeMonitor.deleteMany({ projectId: project._id }),
+    UptimeCheck.deleteMany({ projectId: project._id }),
+    NotificationIntegration.deleteMany({ projectId: project._id }),
+    NotificationEvent.deleteMany({ projectId: project._id }),
+    NotificationDelivery.deleteMany({ projectId: project._id })
+  ]);
   await project.deleteOne();
 }
 

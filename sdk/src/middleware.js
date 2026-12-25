@@ -103,13 +103,14 @@ export function createMiddleware({ serviceName, endpoint, queue, ignorePaths = [
       const incomingTrace = parseTraceparent(req.headers?.traceparent);
       const traceId = incomingTrace?.traceId || generateTraceId();
       const parentSpanId = incomingTrace?.parentSpanId || null;
+      const traceFlags = incomingTrace?.flags || "01";
       const spanId = generateSpanId();
       const requestId =
         typeof req.headers?.["x-request-id"] === "string" && req.headers["x-request-id"].trim()
           ? req.headers["x-request-id"].trim().slice(0, 128)
           : crypto.randomUUID();
 
-      const traceContext = { requestId, traceId, spanId, parentSpanId };
+      const traceContext = { requestId, traceId, spanId, parentSpanId, traceFlags };
       req.traceContext = traceContext;
 
       if (!res.headersSent) {
@@ -136,6 +137,7 @@ export function createMiddleware({ serviceName, endpoint, queue, ignorePaths = [
             traceId,
             spanId,
             parentSpanId,
+            traceFlags,
             serviceName,
             method: (req.method || "GET").toUpperCase(),
             route: normalizeRoute(req, statusCode),
