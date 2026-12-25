@@ -81,7 +81,16 @@ function shouldSkipRequest(req, ignoredPaths) {
   const rawUrl = req?.originalUrl || req?.url || "";
   const pathname = rawUrl.split("?")[0];
 
-  return ignoredPaths.includes(pathname);
+  return ignoredPaths.some((entry) => {
+    if (typeof entry === "string") {
+      return entry === pathname;
+    }
+    if (entry instanceof RegExp) {
+      entry.lastIndex = 0;
+      return entry.test(pathname);
+    }
+    return false;
+  });
 }
 
 export function createMiddleware({ serviceName, endpoint, queue, ignorePaths = [] }) {

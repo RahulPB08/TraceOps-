@@ -21,8 +21,15 @@ Developers often struggle to spot slow API endpoints, frequent HTTP 5xx server f
 - **Analytics & Monitoring Dashboard:** Overview KPIs (Total Requests, Avg Latency, P95 Latency, Successful `2xx–3xx`, Client Errors `4xx`, Server Errors `5xx`, Server Error Rate, Active Endpoints), 5 Recharts visualizations, service/method/status/time-range (`15m`, `1h`, `24h`, `7d`) filters, and 15-second live polling toggle.
 - **Request Explorer & Detail:** Searchable, filterable, sortable, backend-paginated request table with full metadata detail view (zero bodies, headers, cookies, or PII stored).
 - **Endpoint Analytics & Error Monitoring:** Grouped endpoint performance (avg, P95, 5xx count/rate, last seen) and dedicated HTTP 5xx error grouping distinct from 4xx client errors.
-- **Trace Timeline View:** Correlated spans rendered as a relative-offset waterfall timeline using `traceId`, `spanId`, and `parentSpanId`.
-- **Demonstration App & Traffic Generator:** Separate Express app integrating `@traceops/sdk` with normal, parameterized, POST, slow, and failing endpoints plus a clearly labeled synthetic demo traffic generator.
+- **Trace Timeline View:** Correlated spans rendered as a relative-offset waterfall timeline using `traceId`, `spanId`, and `parentSpanId`, plus `monitor.tracedFetch()` for explicit W3C `traceparent` propagation across services.
+- **Runtime Service Dependency Map (Phase 9):** Automatically discovers caller-to-callee edges from distributed spans and renders an interactive React Flow architecture graph with service health indicators.
+- **Alert Rules & Automatic Incident Detection (Phase 10):** Configurable project/service/endpoint rules with hysteresis thresholds, consecutive breach/recovery evaluation, acknowledgement, and historical incident timelines.
+- **SDK Health & Delivery Diagnostics (Phase 11):** Independent `SDKInstance` tracking for collected/delivered/dropped counters, drop reasons, queue pressure, retry/failure stats, and stale/stopped detection.
+- **Active API Uptime Monitoring (Phase 12):** Scheduled `GET`/`HEAD` probes with SSRF destination validation, latency/status tracking, uptime percentages, outage periods, and automatic availability incidents.
+- **Automated Webhook Notifications (Phase 13):** Persistent MongoDB outbox/delivery queue supporting Slack, Discord, and HMAC-signed custom webhooks with retries, filtering, and encrypted credentials.
+- **Real-Time Dashboard Streaming (Phase 15):** Authenticated project-scoped Server-Sent Events (SSE) with heartbeat, backpressure bounds, and automatic REST resync (complemented by 15-second fallback polling).
+- **Containerized Deployment (Phase 16):** Multi-stage Dockerfiles, Nginx reverse proxy with SSE support, persistent MongoDB volume, and optional demo/traffic/webhook-receiver Compose profiles.
+- **Demonstration App & Traffic Generator:** Separate Express app integrating `@traceops/sdk` with normal, parameterized, POST, slow, and failing endpoints, plus a 4-service distributed tracing demo and synthetic traffic generators.
 
 ---
 
@@ -253,8 +260,8 @@ npm run build         # Vite production build
 
 **Latest actual verified results** (see [docs/testing.md](docs/testing.md)):
 
-- `npm test`: **183/183 tests passed across 56 test files** (`server`: 102/102, `sdk`: 39/39, `client`: 38/38, `demo-app`: 4/4)
-- `npm run lint`: **Passed** (0 errors)
+- `npm test`: **193/193 tests passed across 57 test files** (`server`: 106/106, `sdk`: 42/42, `client`: 41/41, `demo-app`: 4/4)
+- `npm run lint`: **Passed** (0 errors, 3 `no-console` warnings in standalone example/receiver scripts)
 - `npm run format:check`: **Passed**
 - `npm run build`: **Passed** (0 warnings)
 
@@ -277,9 +284,10 @@ Development used AI coding assistance alongside independent review and test exec
 - In-memory SDK queue does not guarantee delivery on crashes or queue saturation (`drop-oldest`).
 - Unmatched `404` routes normalize to `/unmatched`; fallback paths redact numeric/ObjectId/UUID segments.
 - P95 latency is computed over a bounded sample of up to `10,000` recent matching events per query.
-- Distributed tracing supports explicit W3C `traceparent` header propagation via `createTraceHeaders()` (no automatic monkey-patching of outgoing HTTP clients).
-- Dashboard uses 15-second polling rather than WebSockets.
-- Three transitive production `npm audit` advisories require breaking major upgrades (`mongoose@9`, `react-router-dom@7`, and `bcrypt` install-time `tar`).
+- Distributed tracing supports explicit W3C `traceparent` propagation via `monitor.tracedFetch()` and `createTraceHeaders()` (no automatic monkey-patching of global `fetch`, database drivers, or message queues).
+- Single-process architecture for background schedulers (incidents, uptime, webhook worker) and the in-memory SSE event dispatcher.
+- `npm audit --omit=dev` reports **8 vulnerabilities** (1 moderate, 4 high, 3 critical) across transitive/direct packages whose fixes require breaking major upgrades: `mongodb`/`mongoose` (`mongoose@9`), `react-router`/`react-router-dom` (`react-router-dom@7`), `tar`/`@mapbox/node-pre-gyp`/`bcrypt` (`bcrypt@6`), and `zod` (`zod@4`).
+- Docker Compose configuration is included, though container builds/runs must be executed on a host with Docker Engine installed.
 
 Full details: [docs/limitations.md](docs/limitations.md).
 
@@ -287,9 +295,9 @@ Full details: [docs/limitations.md](docs/limitations.md).
 
 ## Future Improvements
 
-- Automatic outgoing HTTP/fetch instrumentation wrapper for multi-service distributed tracing.
-- Optional WebSocket live telemetry stream.
-- Configurable alert thresholds (e.g., email/webhook alerts on sustained 5xx spikes).
-- `HttpOnly` cookie session storage with refresh token rotation.
-- Major-version upgrades to `mongoose@9` and `react-router-dom@7` once tested.
-- Docker Compose configuration for one-command local evaluation.
+- Multi-replica coordination (MongoDB lease locks for schedulers/workers and Redis Pub/Sub or Change Streams for SSE fan-out).
+- `HttpOnly` cookie session storage with refresh token rotation and token revocation lists.
+- Optional persistent disk spooling and automatic instrumentation plugins for database/HTTP clients in `@traceops/sdk`.
+- Major-version upgrades to `mongoose@9`, `react-router-dom@7`, `bcrypt@6`, and `zod@4` with full regression verification.
+- Email/SMS notification channels and automated webhook encryption key rotation.
+- Multi-region uptime probing and TLS certificate expiry alerting.

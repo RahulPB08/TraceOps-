@@ -28,6 +28,7 @@ export class EventQueue {
     this.activeFlushPromise = null;
     this.timer = null;
     this.acceptingEvents = true;
+    this.shuttingDown = false;
   }
 
   start() {
@@ -84,12 +85,14 @@ export class EventQueue {
     this.diagnostics.recordBatchStart(batch.length, this.queue.length);
 
     this.activeFlushPromise = (async () => {
+      let shouldContinueDrain = false;
       try {
         const result = await this.transport.sendBatch(batch);
         if (result.ok) {
           const delivered =
             typeof result.deliveredCount === "number" ? result.deliveredCount : batch.length;
           this.diagnostics.recordBatchSuccess(batch.length, delivered, this.queue.length);
+          shouldContinueDrain = this.queue.length > 0 && !this.shuttingDown;
           return { sent: delivered, dropped: batch.length - delivered };
         }
 
@@ -109,22 +112,36 @@ export class EventQueue {
       } finally {
         this.isFlushing = false;
         this.activeFlushPromise = null;
+        if (shouldContinueDrain) {
+          const followUp = setImmediate(() => {
+            if (!this.shuttingDown && this.queue.length > 0) {
+              void this.flush();
+            }
+          });
+          followUp.unref?.();
+        }
       }
     })();
 
     return this.activeFlushPromise;
   }
 
-  async shutdown({ maxDrainRounds = 10 } = {}) {
+  async shutdown({ maxDrainRounds, timeoutMs = 5000 } = {}) {
     this.acceptingEvents = false;
+    this.shuttingDown = true;
     this.stop();
 
     if (this.activeFlushPromise) {
       await this.activeFlushPromise;
     }
 
+    const effectiveMaxRounds =
+      maxDrainRounds ??
+      Math.max(10, Math.ceil(this.maxQueueSize / Math.max(1, this.batchSize)) + 2);
+    const deadline = Date.now() + timeoutMs;
+
     let rounds = 0;
-    while (this.queue.length > 0 && rounds < maxDrainRounds) {
+    while (this.queue.length > 0 && rounds < effectiveMaxRounds && Date.now() < deadline) {
       await this.flush();
       rounds += 1;
     }

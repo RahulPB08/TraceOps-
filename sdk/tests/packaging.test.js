@@ -61,4 +61,25 @@ describe("SDK packaging & public API contract", () => {
     expect(b.enabled).toBe(true);
     await b.shutdown();
   });
+
+  it("validates numeric and ignorePaths options strictly", () => {
+    const base = {
+      apiKey: "to_live_key",
+      serviceName: "svc",
+      endpoint: "http://traceops.test/api/v1/ingest"
+    };
+
+    expect(() => createTraceOps({ ...base, batchSize: 0 })).toThrow(/batchSize/);
+    expect(() => createTraceOps({ ...base, batchSize: -5 })).toThrow(/batchSize/);
+    expect(() => createTraceOps({ ...base, batchSize: 1.5 })).toThrow(/batchSize/);
+    expect(() => createTraceOps({ ...base, maxQueueSize: 0 })).toThrow(/maxQueueSize/);
+    expect(() => createTraceOps({ ...base, requestTimeoutMs: 0 })).toThrow(/requestTimeoutMs/);
+    expect(() => createTraceOps({ ...base, requestTimeoutMs: -10 })).toThrow(/requestTimeoutMs/);
+    expect(() => createTraceOps({ ...base, requestTimeoutMs: Number.NaN })).toThrow(
+      /requestTimeoutMs/
+    );
+    expect(() => createTraceOps({ ...base, maxRetries: -1 })).toThrow(/maxRetries/);
+    expect(() => createTraceOps({ ...base, flushInterval: -10 })).toThrow(/flushInterval/);
+    expect(() => createTraceOps({ ...base, ignorePaths: [123] })).toThrow(/ignorePaths/);
+  });
 });

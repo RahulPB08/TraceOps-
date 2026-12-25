@@ -5,17 +5,29 @@ import { sendSuccess } from "../utils/response.js";
 const router = Router();
 
 function buildHealthPayload() {
+  const database = getDatabaseStatus();
+  const isHealthy = database === "connected";
   return {
-    status: "ok",
-    service: "traceops-server",
-    database: getDatabaseStatus(),
-    uptimeSeconds: Math.round(process.uptime()),
-    timestamp: new Date().toISOString()
+    isHealthy,
+    body: {
+      status: isHealthy ? "ok" : "degraded",
+      service: "traceops-server",
+      database,
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString()
+    }
   };
 }
 
 router.get("/", (_req, res) => {
-  sendSuccess(res, buildHealthPayload());
+  const { isHealthy, body } = buildHealthPayload();
+  if (isHealthy) {
+    return sendSuccess(res, body);
+  }
+  return res.status(503).json({
+    success: false,
+    data: body
+  });
 });
 
 router.get("/live", (_req, res) => {

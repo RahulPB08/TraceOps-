@@ -37,6 +37,56 @@ function validateOptions(options) {
   } catch {
     throw new TypeError("TraceOps endpoint must be a valid absolute URL");
   }
+
+  const {
+    batchSize,
+    maxQueueSize,
+    requestTimeoutMs,
+    maxRetries,
+    flushInterval,
+    flushIntervalMs,
+    ignorePaths
+  } = options;
+
+  if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1)) {
+    throw new RangeError("TraceOps batchSize must be a positive integer (>= 1)");
+  }
+
+  if (maxQueueSize !== undefined && (!Number.isInteger(maxQueueSize) || maxQueueSize < 1)) {
+    throw new RangeError("TraceOps maxQueueSize must be a positive integer (>= 1)");
+  }
+
+  if (
+    requestTimeoutMs !== undefined &&
+    (typeof requestTimeoutMs !== "number" ||
+      !Number.isFinite(requestTimeoutMs) ||
+      requestTimeoutMs <= 0)
+  ) {
+    throw new RangeError("TraceOps requestTimeoutMs must be a positive finite number");
+  }
+
+  if (maxRetries !== undefined && (!Number.isInteger(maxRetries) || maxRetries < 0)) {
+    throw new RangeError("TraceOps maxRetries must be a non-negative integer (>= 0)");
+  }
+
+  const effectiveInterval = flushIntervalMs ?? flushInterval;
+  if (
+    effectiveInterval !== undefined &&
+    (typeof effectiveInterval !== "number" ||
+      !Number.isFinite(effectiveInterval) ||
+      effectiveInterval < 0)
+  ) {
+    throw new RangeError("TraceOps flushInterval must be a non-negative finite number");
+  }
+
+  if (ignorePaths !== undefined) {
+    if (
+      !Array.isArray(ignorePaths) ||
+      ignorePaths.some((entry) => typeof entry !== "string" && !(entry instanceof RegExp))
+    ) {
+      throw new TypeError("TraceOps ignorePaths must be an array of strings or RegExp patterns");
+    }
+  }
 }
 
 export function createTraceOps(options = {}) {

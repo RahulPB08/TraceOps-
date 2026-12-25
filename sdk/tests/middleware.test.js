@@ -159,25 +159,42 @@ describe("traceOpsMiddleware", () => {
       serviceName: "demo-api",
       endpoint: "http://localhost:4000/api/v1/ingest",
       queue: { enqueue },
-      ignorePaths: ["/health"]
+      ignorePaths: ["/health", /^\/internal\//g]
     });
 
     const internal = createMockReqRes({
       headers: { [INTERNAL_HEADER_NAME]: "1" }
     });
     const health = createMockReqRes({ originalUrl: "/health", url: "/health" });
+    const regexMatch1 = createMockReqRes({
+      originalUrl: "/internal/metrics",
+      url: "/internal/metrics"
+    });
+    const regexMatch2 = createMockReqRes({
+      originalUrl: "/internal/ready?check=1",
+      url: "/internal/ready?check=1"
+    });
     const ingestReq = createMockReqRes({
       originalUrl: "/api/v1/ingest",
       url: "/api/v1/ingest"
     });
 
-    for (const pair of [internal, health, ingestReq]) {
+    for (const pair of [internal, health, regexMatch1, regexMatch2, ingestReq]) {
       middleware(pair.req, pair.res, () => {});
       pair.res.writableEnded = true;
       pair.res.emit("finish");
     }
 
     expect(enqueue).not.toHaveBeenCalled();
+
+    const normalReq = createMockReqRes({
+      originalUrl: "/api/orders",
+      url: "/api/orders"
+    });
+    middleware(normalReq.req, normalReq.res, () => {});
+    normalReq.res.writableEnded = true;
+    normalReq.res.emit("finish");
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 
   it("propagates parentSpanId and traceId from incoming traceparent header", () => {

@@ -41,12 +41,20 @@ export function createApp() {
     })
   );
 
+  // Health checks stay outside the dashboard limiter so probes never consume user quota.
+  app.use("/health", healthRoutes);
+
+  // Mount ingestion before the global dashboard limiter and default 100kb parser.
+  // Ingestion applies its own per-IP rate limits and body limit after API key auth.
+  app.use("/api/v1/ingest", ingestRoutes);
+
   app.use(
     rateLimit({
       windowMs: env.RATE_LIMIT_WINDOW_MS,
       max: env.RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) => /\/events\/stream$/.test(req.path),
       message: {
         success: false,
         error: {
@@ -57,12 +65,7 @@ export function createApp() {
     })
   );
 
-  // Mount ingestion before the default 100kb parser so it applies its own body limit after API key auth.
-  app.use("/api/v1/ingest", ingestRoutes);
-
   app.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
-
-  app.use("/health", healthRoutes);
   app.use("/api/v1/auth", authRoutes);
   app.use("/api/v1/projects", projectRoutes);
   app.use("/api/v1/projects/:projectId", analyticsRoutes);

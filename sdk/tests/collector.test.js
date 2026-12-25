@@ -113,4 +113,50 @@ describe("EventQueue", () => {
     expect(stats.queued).toBe(0);
     expect(stats.sent).toBe(3);
   });
+
+  it("drains burst tails promptly without waiting for flushInterval", async () => {
+    const sendBatch = vi.fn().mockResolvedValue({ ok: true });
+    const queue = new EventQueue({
+      transport: { sendBatch },
+      batchSize: 20,
+      flushInterval: 60000,
+      maxQueueSize: 100
+    });
+
+    queue.start();
+    for (let i = 1; i <= 25; i += 1) {
+      queue.enqueue(makeEvent(i));
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    expect(sendBatch).toHaveBeenCalledTimes(2);
+    expect(queue.getStats().sent).toBe(25);
+    expect(queue.getStats().queued).toBe(0);
+    await queue.shutdown();
+  });
+
+  it("drains all 300 queued events during shutdown when backend is healthy", async () => {
+    const sendBatch = vi.fn().mockImplementation(async (batch) => ({
+      ok: true,
+      deliveredCount: batch.length
+    }));
+    const queue = new EventQueue({
+      transport: { sendBatch },
+      batchSize: 20,
+      flushInterval: 60000,
+      maxQueueSize: 1000
+    });
+
+    // Queue 300 events directly (simulating a burst already buffered before shutdown).
+    for (let i = 1; i <= 300; i += 1) {
+      queue.queue.push(makeEvent(i));
+      queue.diagnostics.recordCollected(queue.queue.length, 0);
+    }
+
+    const stats = await queue.shutdown();
+    expect(stats.eventsDelivered).toBe(300);
+    expect(stats.eventsDropped).toBe(0);
+    expect(stats.queuedEvents).toBe(0);
+  });
 });

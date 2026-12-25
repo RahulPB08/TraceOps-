@@ -153,4 +153,21 @@ describe("Security & Hardening integration", () => {
 
     expect(await RequestEvent.countDocuments({ projectId: project.id })).toBe(0);
   });
+
+  it("isolates ingestion and SSE stream from the global dashboard rate limiter", async () => {
+    const fakeId = "507f1f77bcf86cd799439011";
+
+    // Dashboard route carries global RateLimit-Limit header (default 300 in non-test).
+    const dashboardRes = await request(app).get(`/api/v1/projects/${fakeId}/overview`);
+    expect(dashboardRes.headers["ratelimit-limit"]).toBeDefined();
+    const globalLimit = dashboardRes.headers["ratelimit-limit"];
+
+    // SSE stream skips the global dashboard rate limiter entirely.
+    const sseRes = await request(app).get(`/api/v1/projects/${fakeId}/events/stream`);
+    expect(sseRes.headers["ratelimit-limit"]).toBeUndefined();
+
+    // Ingestion uses its own per-minute limiter instead of the global dashboard limiter.
+    const ingestRes = await request(app).post("/api/v1/ingest").send({ events: [] });
+    expect(ingestRes.headers["ratelimit-limit"]).not.toBe(globalLimit);
+  });
 });

@@ -1,20 +1,64 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import request from "supertest";
+import * as dbConfig from "../../src/config/db.js";
 import { createApp } from "../../src/app.js";
+import { errorHandler } from "../../src/middlewares/errorHandler.js";
 
 describe("GET /health", () => {
   const app = createApp();
 
-  it("returns service health metadata with standard success envelope", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns 200 ok when database is connected", async () => {
+    vi.spyOn(dbConfig, "getDatabaseStatus").mockReturnValue("connected");
     const res = await request(app).get("/health");
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.status).toBe("ok");
     expect(res.body.data.service).toBe("traceops-server");
-    expect(res.body.data).toHaveProperty("database");
+    expect(res.body.data.database).toBe("connected");
     expect(res.body.data).toHaveProperty("uptimeSeconds");
     expect(res.body.data).toHaveProperty("timestamp");
+  });
+
+  it("returns 503 degraded when database is disconnected", async () => {
+    vi.spyOn(dbConfig, "getDatabaseStatus").mockReturnValue("disconnected");
+    const res = await request(app).get("/health");
+
+    expect(res.status).toBe(503);
+    expect(res.body.success).toBe(false);
+    expect(res.body.data.status).toBe("degraded");
+    expect(res.body.data.database).toBe("disconnected");
+  });
+
+  it("keeps /health outside the global dashboard rate limiter", async () => {
+    const res = await request(app).get("/health");
+    expect(res.headers["ratelimit-limit"]).toBeUndefined();
+    expect(res.headers["ratelimit-remaining"]).toBeUndefined();
+  });
+
+  it("maps MongoDB connectivity errors to 503 DATABASE_UNAVAILABLE", () => {
+    const dbErr = new Error("connect ECONNREFUSED 127.0.0.1:27017");
+    dbErr.name = "MongooseServerSelectionError";
+
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn()
+    };
+
+    errorHandler(dbErr, { method: "GET", originalUrl: "/api/v1/projects" }, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      error: {
+        code: "DATABASE_UNAVAILABLE",
+        message: "Database is temporarily unavailable. Please try again later."
+      }
+    });
   });
 
   it("returns 404 envelope for unknown routes", async () => {

@@ -8,11 +8,13 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
+  const [sessionError, setSessionError] = useState(null);
 
   const logout = useCallback(() => {
     setStoredToken(null);
     setToken(null);
     setUser(null);
+    setSessionError(null);
   }, []);
 
   useEffect(() => {
@@ -20,44 +22,68 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function hydrate() {
+  const hydrate = useCallback(
+    async (isActive = () => true) => {
       const existingToken = getStoredToken();
       if (!existingToken) {
-        setLoading(false);
+        if (isActive()) {
+          setSessionError(null);
+          setLoading(false);
+        }
         return;
+      }
+
+      if (isActive()) {
+        setLoading(true);
       }
 
       try {
         const currentUser = await fetchMeRequest();
-        if (active) {
+        if (isActive()) {
           setUser(currentUser);
           setToken(existingToken);
+          setSessionError(null);
         }
-      } catch {
-        if (active) {
-          logout();
+      } catch (err) {
+        if (isActive()) {
+          const status = err?.response?.status;
+          // Only clear stored credentials on explicit authentication rejection.
+          // Transient network errors or 5xx responses keep the token intact.
+          if (status === 401 || status === 403) {
+            logout();
+          } else {
+            setSessionError(
+              status >= 500
+                ? "The TraceOps server is temporarily unavailable. Your session is preserved."
+                : "Cannot reach the TraceOps server. Your session is preserved — please retry when the backend is available."
+            );
+          }
         }
       } finally {
-        if (active) {
+        if (isActive()) {
           setLoading(false);
         }
       }
-    }
+    },
+    [logout]
+  );
 
-    void hydrate();
+  useEffect(() => {
+    let active = true;
+    void hydrate(() => active);
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, [hydrate]);
+
+  const retrySession = useCallback(() => hydrate(), [hydrate]);
 
   const login = useCallback(async (credentials) => {
     const result = await loginRequest(credentials);
     setStoredToken(result.token);
     setToken(result.token);
     setUser(result.user);
+    setSessionError(null);
     return result.user;
   }, []);
 
@@ -66,6 +92,7 @@ export function AuthProvider({ children }) {
     setStoredToken(result.token);
     setToken(result.token);
     setUser(result.user);
+    setSessionError(null);
     return result.user;
   }, []);
 
@@ -75,10 +102,12 @@ export function AuthProvider({ children }) {
         user,
         token,
         loading,
+        sessionError,
         isAuthenticated: Boolean(user && token),
         login,
         register,
-        logout
+        logout,
+        retrySession
       }}
     >
       {children}

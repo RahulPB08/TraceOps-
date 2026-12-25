@@ -16,7 +16,7 @@ TraceOps is intentionally scoped as a lightweight, complete MVP for API monitori
 - **Clock skew across services:** Individual span durations use a local monotonic clock (`performance.now()`), while cross-service waterfall offsets and trace totals use wall-clock timestamps (`startedAt`/`completedAt`), so clock differences between separate hosts can shift bar alignment.
 - **Incomplete traces:** Independent SDK instances flush their queues asynchronously; traces may briefly appear incomplete with unresolved parent warnings until all participating services finish flushing.
 - **Exclusive span execution time:** Only inclusive span durations are shown (self/exclusive time accounting for overlapping child intervals is omitted).
-- **Polling updates:** The dashboard uses periodic 15-second polling rather than WebSockets.
+- **Real-time updates:** Dashboard updates use authenticated Server-Sent Events (SSE, Phase 15) with automatic REST resync and periodic polling fallback.
 - **Retention:** Request events automatically expire via a MongoDB TTL index on `receivedAt` (default `7` days, configurable via `EVENT_RETENTION_DAYS`).
 
 ## Runtime Service Dependency Mapping (Phase 9)
@@ -31,7 +31,7 @@ TraceOps is intentionally scoped as a lightweight, complete MVP for API monitori
 
 - **Single-process scheduler:** The background incident scheduler is designed for a single backend process. Running multiple backend replicas simultaneously would require MongoDB lease coordination.
 - **Rolling windows & detection delay:** Evaluation windows roll continuously and may overlap across consecutive ticks; alert detection lags by evaluation interval × `consecutiveBreaches`.
-- **No external notifications:** Phase 10 detects and manages incidents inside TraceOps only (no Slack/Discord/email/webhook dispatch).
+- **External notifications:** Phase 10 detects and manages incidents inside TraceOps; external Slack, Discord, and custom webhook delivery was added in Phase 13 (email/SMS channels are not included).
 - **Retention mismatch:** Underlying `RequestEvent` records expire via TTL (default 7 days) while historical `Incident` records are preserved, so reconstructed metric charts on older incidents may be sparse.
 - **Passive monitoring only:** Zero requests (`insufficient_data`) never open or resolve incidents and cannot distinguish an idle service from an offline one.
 
@@ -71,8 +71,9 @@ TraceOps is intentionally scoped as a lightweight, complete MVP for API monitori
 
 - **MongoDB Atlas IP allowlist:** Connecting to Atlas requires adding your IP address under **Atlas → Network Access**.
 - **Client token storage:** The React frontend stores JWTs in `localStorage` for simplicity across local development ports. Production deployments should evaluate `HttpOnly`, `SameSite`, `Secure` cookies and token revocation lists.
-- **Pending major-version dependency advisories (`npm audit --omit=dev`):**
-  - `mongodb` (transitive via `mongoose@8.x`) — upstream fix requires breaking upgrade to `mongoose@9`.
-  - `react-router` (transitive via `react-router-dom@6.x`) — upstream fix requires breaking upgrade to `react-router-dom@7`.
-  - `tar` (install-time transitive dependency via `bcrypt@5`'s `node-pre-gyp`).
+- **Pending major-version dependency advisories (`npm audit --omit=dev` — 8 vulnerabilities: 1 moderate, 4 high, 3 critical):**
+  - `mongodb` / `mongoose` (critical) — upstream fix requires breaking upgrade to `mongoose@9`.
+  - `react-router` / `react-router-dom` (high) — upstream fix requires breaking upgrade to `react-router-dom@7`.
+  - `tar` / `@mapbox/node-pre-gyp` / `bcrypt` (critical) — upstream fix requires breaking upgrade to `bcrypt@6`.
+  - `zod` (high) — upstream fix requires breaking upgrade to `zod@4`.
     These were intentionally left untouched rather than running `npm audit fix --force` before assessment submission.

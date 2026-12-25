@@ -6,9 +6,53 @@ export function notFoundHandler(req, _res, next) {
   next(new AppError(404, "NOT_FOUND", `Route ${req.method} ${req.originalUrl} not found`));
 }
 
+const DB_UNAVAILABLE_ERROR_NAMES = new Set([
+  "MongooseServerSelectionError",
+  "MongoNetworkError",
+  "MongoNetworkTimeoutError",
+  "MongoNotConnectedError",
+  "MongoServerSelectionError",
+  "MongoTopologyClosedError"
+]);
+
+function isDatabaseUnavailableError(err) {
+  if (!err) {
+    return false;
+  }
+  if (DB_UNAVAILABLE_ERROR_NAMES.has(err.name)) {
+    return true;
+  }
+  if (
+    err.name === "MongooseError" &&
+    typeof err.message === "string" &&
+    /buffering timed out|client must be connected|connection.*closed/i.test(err.message)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function errorHandler(err, req, res, _next) {
   if (err instanceof AppError) {
     return sendError(res, err.statusCode, err.code, err.message, err.details);
+  }
+
+  if (isDatabaseUnavailableError(err)) {
+    logger.error(
+      {
+        errName: err?.name,
+        errMessage: err?.message,
+        method: req.method,
+        path: req.originalUrl
+      },
+      "Database unavailable"
+    );
+    return sendError(
+      res,
+      503,
+      "DATABASE_UNAVAILABLE",
+      "Database is temporarily unavailable. Please try again later."
+    );
   }
 
   // Handle malformed JSON request bodies cleanly instead of returning a 500 error.
