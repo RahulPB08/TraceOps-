@@ -17,7 +17,7 @@ export function createConnectionManager({
   nowFn = () => Date.now()
 } = {}) {
   const byProject = new Map();
-  const byUserCount = new Map();
+  const byUserConns = new Map();
   let totalActive = 0;
   let totalOpened = 0;
   let totalClosed = 0;
@@ -66,9 +66,13 @@ export function createConnectionManager({
       }
     }
 
-    const userCount = (byUserCount.get(conn.userId) || 1) - 1;
-    if (userCount <= 0) byUserCount.delete(conn.userId);
-    else byUserCount.set(conn.userId, userCount);
+    const userSet = byUserConns.get(conn.userId);
+    if (userSet) {
+      userSet.delete(conn);
+      if (userSet.size === 0) {
+        byUserConns.delete(conn.userId);
+      }
+    }
 
     totalActive = Math.max(0, totalActive - 1);
     totalClosed += 1;
@@ -120,6 +124,16 @@ export function createConnectionManager({
       rejectedConnections += 1;
       return { ok: false, reason: "server_shutting_down", status: 503 };
     }
+    // If a user reaches their per-user cap (e.g. dev proxy holding stale streams across reloads),
+    // evict their oldest stream rather than locking them out with 429.
+    const existingUserConns = byUserConns.get(userKey);
+    if (existingUserConns && existingUserConns.size >= maxPerUser) {
+      const oldest = existingUserConns.values().next().value;
+      if (oldest) {
+        removeConnection(oldest, { closeStream: true });
+      }
+    }
+
     if (totalActive >= maxTotal) {
       rejectedConnections += 1;
       return { ok: false, reason: "max_total_connections", status: 503 };
@@ -128,10 +142,6 @@ export function createConnectionManager({
     if (projectSet && projectSet.size >= maxPerProject) {
       rejectedConnections += 1;
       return { ok: false, reason: "max_project_connections", status: 429 };
-    }
-    if ((byUserCount.get(userKey) || 0) >= maxPerUser) {
-      rejectedConnections += 1;
-      return { ok: false, reason: "max_user_connections", status: 429 };
     }
 
     const now = nowFn();
@@ -150,7 +160,10 @@ export function createConnectionManager({
       byProject.set(projectKey, new Set());
     }
     byProject.get(projectKey).add(conn);
-    byUserCount.set(userKey, (byUserCount.get(userKey) || 0) + 1);
+    if (!byUserConns.has(userKey)) {
+      byUserConns.set(userKey, new Set());
+    }
+    byUserConns.get(userKey).add(conn);
     totalActive += 1;
     totalOpened += 1;
 

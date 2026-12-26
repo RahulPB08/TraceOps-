@@ -69,6 +69,7 @@ describe("IncidentsPage", () => {
     const table = await screen.findByRole("table");
     expect(within(table).getByText("High payment errors (payment-service)")).toBeInTheDocument();
     expect(within(table).getByText("18.50%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh incidents" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Filter by incident status"), {
       target: { value: "open" }

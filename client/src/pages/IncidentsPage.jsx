@@ -136,8 +136,14 @@ export function IncidentsPage() {
               setPage(1);
             }}
           />
-          <Button variant="secondary" size="sm" onClick={() => reload()}>
-            <RefreshCw className="w-3.5 h-3.5" />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => reload()}
+            aria-label="Refresh incidents"
+            title="Refresh incidents"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           </Button>
           <Link to={`/projects/${projectId}/alert-rules`}>
             <Button variant="secondary" size="sm">

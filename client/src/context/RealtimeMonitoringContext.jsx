@@ -20,7 +20,6 @@ export function RealtimeMonitoringProvider({ projectId, children }) {
 
   const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [lastEventAt, setLastEventAt] = useState(null);
-  const [liveRequests, setLiveRequests] = useState([]);
 
   const clientRef = useRef(null);
   const subscribersRef = useRef(new Set());
@@ -44,7 +43,6 @@ export function RealtimeMonitoringProvider({ projectId, children }) {
   useEffect(() => {
     seenIdsRef.current.clear();
     seenQueueRef.current = [];
-    setLiveRequests([]);
     setLastEventAt(null);
 
     if (!projectId || !isAuthenticated || !token) {
@@ -65,16 +63,6 @@ export function RealtimeMonitoringProvider({ projectId, children }) {
         if (!rememberEventId(id)) return;
         const occurredAt = data?.occurredAt || new Date().toISOString();
         setLastEventAt(occurredAt);
-
-        if (event === "telemetry.batch_ingested" && Array.isArray(data?.data?.summaries)) {
-          setLiveRequests((prev) => {
-            const incoming = data.data.summaries;
-            const seenReq = new Set(prev.map((r) => r.requestId));
-            const uniqueNew = incoming.filter((r) => r.requestId && !seenReq.has(r.requestId));
-            if (uniqueNew.length === 0) return prev;
-            return [...uniqueNew, ...prev].slice(0, 100);
-          });
-        }
 
         if (event === "incident.created" && data?.data?.title) {
           notify(`Incident detected: ${data.data.title}`, "error");
@@ -116,30 +104,18 @@ export function RealtimeMonitoringProvider({ projectId, children }) {
   const pause = useCallback(() => clientRef.current?.pause(), []);
   const resume = useCallback(() => clientRef.current?.resume(), []);
   const reconnect = useCallback(() => clientRef.current?.reconnect(), []);
-  const clearLiveRequests = useCallback(() => setLiveRequests([]), []);
 
   const value = useMemo(
     () => ({
       connectionStatus,
       isLive: connectionStatus === "connected",
       lastEventAt,
-      liveRequests,
-      clearLiveRequests,
       subscribe,
       pause,
       resume,
       reconnect
     }),
-    [
-      connectionStatus,
-      lastEventAt,
-      liveRequests,
-      clearLiveRequests,
-      subscribe,
-      pause,
-      resume,
-      reconnect
-    ]
+    [connectionStatus, lastEventAt, subscribe, pause, resume, reconnect]
   );
 
   return (

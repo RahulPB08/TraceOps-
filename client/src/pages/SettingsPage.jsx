@@ -54,6 +54,7 @@ export function SettingsPage() {
     try {
       const updated = await updateProjectRequest(projectId, { name, description });
       setData(updated);
+      window.dispatchEvent(new CustomEvent("traceops:project-updated", { detail: updated }));
       notify("Project settings updated");
     } catch (err) {
       notify(extractErrorMessage(err, "Failed to update project."), "error");

@@ -133,4 +133,29 @@ describe("connectionManager", () => {
     expect(rejected.ok).toBe(false);
     expect(rejected.status).toBe(503);
   });
+
+  it("evicts the oldest connection for the same user instead of returning 429 (UI-2)", () => {
+    const mgr = createConnectionManager({
+      maxPerUser: 2,
+      maxPerProject: 2,
+      maxTotal: 2,
+      heartbeatIntervalMs: 0
+    });
+
+    const r1 = makeFakeResponse();
+    const r2 = makeFakeResponse();
+    const r3 = makeFakeResponse();
+
+    const c1 = mgr.registerConnection({ projectId: "p1", userId: "u1", response: r1 });
+    const c2 = mgr.registerConnection({ projectId: "p1", userId: "u1", response: r2 });
+    const c3 = mgr.registerConnection({ projectId: "p1", userId: "u1", response: r3 });
+
+    expect(c1.ok).toBe(true);
+    expect(c2.ok).toBe(true);
+    expect(c3.ok).toBe(true);
+    expect(r1.writableEnded).toBe(true);
+    expect(r2.writableEnded).toBe(false);
+    expect(r3.writableEnded).toBe(false);
+    expect(mgr.getDiagnostics().activeConnections).toBe(2);
+  });
 });

@@ -26,7 +26,7 @@ npm run build
 
 ## Coverage by Suite
 
-### Server (`server/tests/` — 31 files, 134 tests)
+### Server (`server/tests/` — 31 files, 135 tests)
 
 - **Unit (16 files, 80 tests):** `env.test.js`, `apiKey.test.js`, `validators.test.js`, `metrics.test.js`, `trace.test.js`, `dependencyGraph.test.js`, `thresholdEvaluation.test.js`, `incidentScheduler.test.js`, `diagnosticMetrics.test.js`, `destinationPolicy.test.js`, `uptimeProbe.test.js`, `uptimeScheduler.test.js`, `uptimeState.test.js`, `notificationCore.test.js`, `realtimeCore.test.js`, `auditRegression.test.js` (22 tests covering BUG-002, BUG-003, BUG-004, BUG-005, and BUG-012).
 - **Integration (15 files, 54 tests):**
@@ -55,11 +55,11 @@ npm run build
 
 ## Latest Recorded Results
 
-- `npm run test:server`: **31/31 files, 134/134 tests passed** (includes `auditRegression.test.js`, BUG-001/006/010 integration checks, `isolation.test.js` with M-09 cross-resource isolation, and `analyticsAccuracy.test.js`).
+- `npm run test:server`: **31/31 files, 135/135 tests passed** (includes UI-2 SSE oldest-stream eviction test, `auditRegression.test.js`, BUG-001/006/010 integration checks, `isolation.test.js` with M-09 cross-resource isolation, and `analyticsAccuracy.test.js`).
 - `npm run test:sdk`: **7/7 files, 43/43 tests passed**.
 - `npm run test:demo`: **1/1 file, 4/4 tests passed**.
-- `npm run test:client`: **22/22 files, 42/42 tests passed** (includes `RequestsPageNavigation.test.jsx` for BUG-001).
-- **Total:** **223/223 tests passed across 61 test files.**
+- `npm run test:client`: **22/22 files, 42/42 tests passed** (includes `RequestsPageNavigation.test.jsx` for BUG-001 and `Refresh incidents` label check).
+- **Total:** **224/224 tests passed across 61 test files.**
 - `npm run lint`: **Passed** (0 errors; 3 pre-existing `no-console` warnings in standalone example/receiver scripts).
 - `npm run format:check`: **Passed**.
 - `npm run build`: **Passed** (0 warnings).

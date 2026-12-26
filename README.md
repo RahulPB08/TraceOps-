@@ -260,7 +260,7 @@ npm run build         # Vite production build
 
 **Latest actual verified results** (see [docs/testing.md](docs/testing.md)):
 
-- `npm test`: **223/223 tests passed across 61 test files** (`server`: 134/134, `sdk`: 43/43, `client`: 42/42, `demo-app`: 4/4)
+- `npm test`: **224/224 tests passed across 61 test files** (`server`: 135/135, `sdk`: 43/43, `client`: 42/42, `demo-app`: 4/4)
 - `npm run lint`: **Passed** (0 errors, 3 `no-console` warnings in standalone example/receiver scripts)
 - `npm run format:check`: **Passed**
 - `npm run build`: **Passed** (0 warnings)

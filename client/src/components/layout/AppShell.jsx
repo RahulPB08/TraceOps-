@@ -49,6 +49,16 @@ export function AppShell({ children, title, subtitle, actions }) {
     };
   }, [projectId]);
 
+  useEffect(() => {
+    const onProjectUpdated = (event) => {
+      const updated = event?.detail;
+      if (!updated?.id) return;
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)));
+    };
+    window.addEventListener("traceops:project-updated", onProjectUpdated);
+    return () => window.removeEventListener("traceops:project-updated", onProjectUpdated);
+  }, []);
+
   const handleLogout = () => {
     logout();
     navigate("/login");
