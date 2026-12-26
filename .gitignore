@@ -30,3 +30,6 @@ tmp/
 
 # Separately cloned external sample app (contains its own .git directory)
 project/
+
+# Local Code0 IDE plan metadata
+.code0/
