@@ -85,6 +85,12 @@ export function AlertRuleForm({
       return "Normalized route is required for endpoint scope.";
     }
     if (
+      payload.metric === "request_count" &&
+      (payload.operator === "lt" || payload.operator === "lte")
+    ) {
+      return "Less-than operators are not supported for request_count because zero requests are treated as insufficient data. Use Uptime Monitoring to detect offline endpoints.";
+    }
+    if (
       payload.metric === "server_error_rate" &&
       (payload.threshold > 100 || payload.recoveryThreshold > 100)
     ) {

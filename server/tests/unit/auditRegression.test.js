@@ -3,6 +3,10 @@ import bcrypt from "bcrypt";
 import { loadEnv } from "../../src/config/env.js";
 import { registerSchema } from "../../src/validators/auth.validator.js";
 import { requestEventSchema } from "../../src/validators/ingest.validator.js";
+import {
+  createAlertRuleSchema,
+  previewAlertRuleSchema
+} from "../../src/validators/alertRule.validator.js";
 import { createDestinationPolicy } from "../../src/security/destinationPolicy.js";
 import { User } from "../../src/models/User.js";
 import { loginUser } from "../../src/services/auth.service.js";
@@ -113,5 +117,49 @@ describe("BUG-012 login timing equalization", () => {
     expect(compareSpy).toHaveBeenCalledTimes(1);
     findOneSpy.mockRestore();
     compareSpy.mockRestore();
+  });
+});
+
+describe("BUG-007 request_count rejects lt/lte operators", () => {
+  const baseRule = {
+    name: "Traffic drop rule",
+    scope: "project",
+    metric: "request_count",
+    threshold: 10,
+    recoveryThreshold: 20,
+    windowSeconds: 300,
+    evaluationIntervalSeconds: 30,
+    minimumSamples: 10,
+    consecutiveBreaches: 2,
+    consecutiveRecoveries: 2,
+    severity: "warning",
+    enabled: true
+  };
+
+  it.each(["lt", "lte"])("rejects %s on create and preview", (operator) => {
+    const createRes = createAlertRuleSchema.safeParse({ ...baseRule, operator });
+    expect(createRes.success).toBe(false);
+    expect(createRes.error.issues[0].message).toMatch(/Uptime Monitoring/);
+
+    const previewRes = previewAlertRuleSchema.safeParse({
+      scope: baseRule.scope,
+      metric: baseRule.metric,
+      operator,
+      threshold: baseRule.threshold,
+      recoveryThreshold: baseRule.recoveryThreshold,
+      windowSeconds: baseRule.windowSeconds,
+      minimumSamples: baseRule.minimumSamples
+    });
+    expect(previewRes.success).toBe(false);
+  });
+
+  it.each(["gt", "gte"])("still accepts %s on request_count", (operator) => {
+    const res = createAlertRuleSchema.safeParse({
+      ...baseRule,
+      operator,
+      threshold: 100,
+      recoveryThreshold: 50
+    });
+    expect(res.success).toBe(true);
   });
 });

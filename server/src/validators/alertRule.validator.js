@@ -78,6 +78,15 @@ function refineRuleConfig(rule, ctx) {
     }
   }
 
+  if (rule.metric === "request_count" && (rule.operator === "lt" || rule.operator === "lte")) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["operator"],
+      message:
+        "Less-than operators are not supported for request_count because zero requests are treated as insufficient data. Use Uptime Monitoring to detect offline endpoints."
+    });
+  }
+
   if (
     rule.metric === "server_error_rate" &&
     (rule.threshold > 100 || rule.recoveryThreshold > 100)

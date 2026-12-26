@@ -1,4 +1,4 @@
-import { registerUser, loginUser, getCurrentUser } from "../services/auth.service.js";
+import { registerUser, loginUser } from "../services/auth.service.js";
 import { sendSuccess } from "../utils/response.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
@@ -12,7 +12,6 @@ export const login = asyncHandler(async (req, res) => {
   sendSuccess(res, result, 200);
 });
 
-export const me = asyncHandler(async (req, res) => {
-  const user = await getCurrentUser(req.user.id);
-  sendSuccess(res, { user }, 200);
+export const me = asyncHandler(async (_req, res) => {
+  sendSuccess(res, { user: _req.user }, 200);
 });

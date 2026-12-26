@@ -62,6 +62,17 @@ function validateMergedRule(merged) {
   }
 
   if (
+    merged.metric === "request_count" &&
+    (merged.operator === "lt" || merged.operator === "lte")
+  ) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Less-than operators are not supported for request_count because zero requests are treated as insufficient data. Use Uptime Monitoring to detect offline endpoints."
+    );
+  }
+
+  if (
     merged.metric === "server_error_rate" &&
     (merged.threshold > 100 || merged.recoveryThreshold > 100)
   ) {
